@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Twin Lite Mobile Live Scanner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto&#43;Sans&#43;Thai:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans Thai', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100dvh;
+      padding: 14px;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 17px; margin-bottom: 4px; }
+    .sub { font-size: 12px; color: #94a3b8; line-height: 1.45; }
+    label.lbl { display: block; font-size: 12px; color: #cbd5e1; margin-top: 8px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      margin-top: 5px;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .btn {
+      flex: 1;
+      min-width: 120px;
+      min-height: 46px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-slate { background: #334155; color: #f8fafc; border: 1px solid #475569; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-top: 10px; min-height: 220px; }
+    .basket-banner {
+      background: #1d4ed8;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .status {
+      font-size: 13px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid #334155;
+      color: #38bdf8;
+    }
+    .status.ok { color: #4ade80; border-color: #16a34a; }
+    .status.err { color: #fca5a5; border-color: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>📷 Twin Lite — Mobile Live Scanner</h1>
+    <div class="sub">สแกน QR พาเลทด้วยกล้องหลังมือถือ (แนะนำอัปโหลดไฟล์นี้ขึ้น GitHub Pages เพื่อเปิดกล้องสดได้เต็มประสิทธิภาพ)</div>
+    <label class="lbl">ลิงก์ Google Apps Script Web App (/exec)</label>
+    <input id="gas-url" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btn-connect" type="button">🔄 เชื่อมต่อรอบหยิบ (Wave)</button>
+    </div>
+    <label class="lbl">เลือกรอบหยิบ (Active Wave)</label>
+    <select id="wave-select"></select>
+    <div class="status" id="status-msg">กำลังเตรียมเชื่อมต่อ...</div>
+  </div>
+
+  <div class="card">
+    <div class="btn-row" style="margin-top:0;">
+      <button class="btn btn-primary" id="btn-start-cam" type="button">▶ เปิดกล้องหลังสแกนสด</button>
+      <button class="btn btn-danger" id="btn-stop-cam" type="button" style="display:none;">⏹ หยุดกล้อง</button>
+    </div>
+    <div id="reader"></div>
+    <div class="btn-row">
+      <label class="btn btn-slate" style="cursor:pointer;">
+        📸 ถ่ายรูป QR
+        <input type="file" id="m-qr-photo" accept="image/*" capture="environment" style="display:none;">
+      </label>
+      <label class="btn btn-slate" style="cursor:pointer;">
+        🖼️ เลือกรูปจากเครื่อง
+        <input type="file" id="m-qr-gallery" accept="image/*" style="display:none;">
+      </label>
+    </div>
+    <div class="btn-row">
+      <input id="m-manual-code" placeholder="หรือพิมพ์รหัส Pallet QR / SKU / Location" style="margin-top:0;flex:2;">
+      <button class="btn btn-slate" id="btn-m-manual" type="button" style="flex:0 0 auto;min-width:90px;">🔍 ค้นหา</button>
+    </div>
+  </div>
+
+  <div class="card" id="confirm-card" style="display:none;border-color:#22c55e;">
+    <div class="basket-banner" id="m-basket">🧺 ใส่ตะกร้า #1</div>
+    <div id="m-info" style="font-size:14px;line-height:1.6;margin-bottom:8px;"></div>
+    <label class="lbl">จำนวนที่หยิบ</label>
+    <input type="number" id="m-qty" min="1">
+    <div class="btn-row">
+      <button class="btn btn-success" id="btn-m-confirm" type="button">✅ แตะยืนยันหยิบใส่ตะกร้า</button>
+      <button class="btn btn-slate" id="btn-m-cancel" type="button" style="flex:0 0 auto;min-width:86px;">ยกเลิก</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const DEFAULT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbw_VpyD5Ow-A5FeJQl0Q0tsG1O9GdEdMatR133uyYgzyPTOCjEr5IqY71-_MZ0y3a_sFA/exec';
+      const LS_KEY = 'TWINLITE_GAS_EXEC_URL';
+      let currentMatch = null;
+      let scanner = null;
+      let isCamRunning = false;
+      let lastScannedCode = '';
+      let lastScanAt = 0;
+
+      const urlInp = document.getElementById('gas-url');
+      const waveSel = document.getElementById('wave-select');
+      const statusEl = document.getElementById('status-msg');
+      const btnStart = document.getElementById('btn-start-cam');
+      const btnStop = document.getElementById('btn-stop-cam');
+
+      const params = new URLSearchParams(window.location.search);
+      const paramExec = (params.get('exec') || '').trim();
+      urlInp.value = paramExec || localStorage.getItem(LS_KEY) || DEFAULT_EXEC_URL;
+
+      function setStatus(msg, type) {
+        statusEl.textContent = msg;
+        statusEl.className = 'status' + (type === 'ok' ? ' ok' : (type === 'err' ? ' err' : ''));
+      }
+
+      function beep(freq, ms) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          const ctx = new Ctx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.value = freq || 880;
+          gain.gain.value = 0.08;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          setTimeout(function () { osc.stop(); ctx.close(); }, ms || 120);
+        } catch (e) {}
+      }
+
+      async function postGas(action, payload) {
+        const url = urlInp.value.trim();
+        if (!url) throw new Error('กรุณาระบุลิงก์ GAS /exec');
+        localStorage.setItem(LS_KEY, url);
+        const res = await fetch(url, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+        });
+        return res.json();
+      }
+
+      async function connectWaves() {
+        try {
+          setStatus('กำลังเชื่อมต่อรอบหยิบ...');
+          const res = await postGas('bootstrap');
+          if (!res.ok) throw new Error(res.error || 'เชื่อมต่อไม่สำเร็จ');
+          const allWaves = res.data.waves || [];
+          const activeWaves = allWaves.filter(function (w) { return w.Status === 'ACTIVE'; });
+          const list = activeWaves.length > 0 ? activeWaves : allWaves.slice(-5).reverse();
+          waveSel.innerHTML = list.map(function (w) {
+            return '<option value="' + w.Wave_ID + '">' + w.Wave_ID + ' · ' + w.Wave_Name + ' (' + w.Order_Count + ' ออเดอร์ · ' + w.Status + ')</option>';
+          }).join('') || '<option value="">ไม่พบรอบหยิบที่เปิดอยู่</option>';
+          setStatus('เชื่อมต่อสำเร็จ พบ ' + activeWaves.length + ' รอบหยิบที่เปิดอยู่', 'ok');
+        } catch (e) {
+          setStatus('เชื่อมต่อไม่สำเร็จ: ' + e.message, 'err');
+        }
+      }
+
+      async function lookupCode(code) {
+        const clean = String(code || '').trim();
+        if (!clean) return;
+        const waveId = waveSel.value;
+        if (!waveId) {
+          setStatus('กรุณาเชื่อมต่อและเลือกรอบหยิบ (Wave) ก่อนสแกน', 'err');
+          return;
+        }
+        setStatus('กำลังค้นหารหัส: ' + clean + ' ...');
+        try {
+          const res = await postGas('lookupScan', { waveId: waveId, scanCode: clean });
+          if (res.ok && res.data && res.data.matches && res.data.matches.length > 0) {
+            const m = res.data.matches[0];
+            currentMatch = m;
+            beep(960, 120);
+            document.getElementById('m-basket').textContent = '🧺 ใส่ตะกร้าที่ #' + m.basketNo + ' (' + m.channel + ')';
+            document.getElementById('m-info').textContent = 'ออเดอร์: ' + m.orderId + ' | ' + m.sku + ' — ' + m.productName + ' (พิกัด ' + m.locationId + ' · ' + m.palletQr + ')';
+            document.getElementById('m-qty').value = m.suggestedQty || m.qtyRemaining;
+            document.getElementById('confirm-card').style.display = 'block';
+            setStatus('พบรายการค้างหยิบ! กรุณายืนยันใส่ตะกร้า #' + m.basketNo, 'ok');
+          } else {
+            beep(320, 180);
+            setStatus('ไม่พบรายการค้างหยิบในรอบนี้สำหรับ ' + clean, 'err');
+          }
+        } catch (err) {
+          setStatus('ผิดพลาด: ' + err.message, 'err');
+        }
+      }
+
+      async function stopCamera() {
+        if (scanner && isCamRunning) {
+          try { await scanner.stop(); } catch (e) {}
+        }
+        if (scanner) {
+          try { scanner.clear(); } catch (e) {}
+        }
+        scanner = null;
+        isCamRunning = false;
+        btnStart.style.display = 'inline-flex';
+        btnStop.style.display = 'none';
+      }
+
+      async function startCamera() {
+        if (isCamRunning) return;
+        await stopCamera();
+        try {
+          scanner = new Html5Qrcode('reader');
+          const cfg = { fps: 10, qrbox: { width: 230, height: 230 } };
+          const onDecode = function (code) {
+            const now = Date.now();
+            if (code === lastScannedCode && (now - lastScanAt) < 2200) return;
+            lastScannedCode = code;
+            lastScanAt = now;
+            lookupCode(code);
+          };
+          await scanner.start({ facingMode: { ideal: 'environment' } }, cfg, onDecode)
+            .catch(function () { return scanner.start({ facingMode: 'user' }, cfg, onDecode); });
+          isCamRunning = true;
+          btnStart.style.display = 'none';
+          btnStop.style.display = 'inline-flex';
+          setStatus('กล้องพร้อมสแกน QR พาเลทแล้ว', 'ok');
+        } catch (err) {
+          await stopCamera();
+          setStatus('เปิดกล้องสดไม่สำเร็จ (หากเปิดผ่าน GAS iframe ให้ใช้ปุ่ม "ถ่ายรูป QR" หรืออัปโหลดไฟล์นี้ขึ้น GitHub Pages)', 'err');
+        }
+      }
+
+      async function scanPhotoFile(e) {
+        const file = e.target && e.target.files ? e.target.files[0] : null;
+        if (!file) return;
+        await stopCamera();
+        try {
+          const fileScanner = new Html5Qrcode('reader');
+          const decoded = await fileScanner.scanFile(file, true);
+          try { fileScanner.clear(); } catch (err) {}
+          await lookupCode(decoded);
+        } catch (err) {
+          setStatus('อ่าน QR จากรูปไม่สำเร็จ กรุณาถ่ายให้ชัดและใกล้ขึ้น', 'err');
+        } finally {
+          e.target.value = '';
+        }
+      }
+
+      document.getElementById('btn-connect').addEventListener('click', connectWaves);
+      btnStart.addEventListener('click', startCamera);
+      btnStop.addEventListener('click', function () {
+        stopCamera().then(function () { setStatus('หยุดกล้องแล้ว'); });
+      });
+      document.getElementById('m-qr-photo').addEventListener('change', scanPhotoFile);
+      document.getElementById('m-qr-gallery').addEventListener('change', scanPhotoFile);
+      document.getElementById('btn-m-manual').addEventListener('click', function () {
+        const inp = document.getElementById('m-manual-code');
+        lookupCode(inp.value);
+      });
+      document.getElementById('m-manual-code').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') lookupCode(e.target.value);
+      });
+      document.getElementById('btn-m-cancel').addEventListener('click', function () {
+        document.getElementById('confirm-card').style.display = 'none';
+        currentMatch = null;
+      });
+
+      document.getElementById('btn-m-confirm').addEventListener('click', async function () {
+        if (!currentMatch) return;
+        const btn = document.getElementById('btn-m-confirm');
+        btn.disabled = true;
+        try {
+          const qty = Number(document.getElementById('m-qty').value) || currentMatch.qtyRemaining;
+          const res = await postGas('confirmPick', {
+            data: {
+              itemId: currentMatch.itemId,
+              qty: qty,
+              pickerName: 'Mobile-Live',
+              palletQr: currentMatch.palletQr,
+              locationId: currentMatch.locationId
+            }
+          });
+          if (!res.ok) throw new Error(res.error || 'บันทึกไม่สำเร็จ');
+          beep(1240, 160);
+          document.getElementById('confirm-card').style.display = 'none';
+          currentMatch = null;
+          setStatus(
+            res.data.orderCompleted
+              ? '🎉 ตะกร้า #' + res.data.basketNo + ' ครบทุกชิ้นแล้ว (สีเขียว)!'
+              : '✅ ยืนยันหยิบใส่ตะกร้า #' + res.data.basketNo + ' เรียบร้อย',
+            'ok'
+          );
+        } catch (e) {
+          setStatus('ผิดพลาด: ' + e.message, 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      if (urlInp.value.trim()) connectWaves();
+    })();
+  </script>
+</body>
+</html>
