@@ -324,12 +324,17 @@
           beep(1240, 160);
           document.getElementById('confirm-card').style.display = 'none';
           currentMatch = null;
-          setStatus(
-            res.data.orderCompleted
-              ? '🎉 ตะกร้า #' + res.data.basketNo + ' ครบทุกชิ้นแล้ว (สีเขียว)!'
-              : '✅ ยืนยันหยิบใส่ตะกร้า #' + res.data.basketNo + ' เรียบร้อย',
-            'ok'
-          );
+          if (res.data.waveCompleted10 && res.data.newWaveId) {
+            setStatus('🎉 เขียวครบทั้ง 10 ช่องแล้ว! เปิดเลขที่เอกสารใหม่: ' + res.data.newWaveId, 'ok');
+            connectWaves();
+          } else {
+            setStatus(
+              res.data.orderCompleted
+                ? ('🎉 ตะกร้า #' + res.data.basketNo + ' ครบทุกชิ้นแล้ว (' + (res.data.greenCount || 1) + '/10) → ช่องถัดไป #' + (res.data.nextOpenBasketNo || ''))
+                : '✅ ยืนยันหยิบใส่ตะกร้า #' + res.data.basketNo + ' เรียบร้อย',
+              'ok'
+            );
+          }
         } catch (e) {
           setStatus('ผิดพลาด: ' + e.message, 'err');
         } finally {
