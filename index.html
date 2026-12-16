@@ -643,6 +643,31 @@
       align-items: center;
       gap: 6px;
     }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      border: 1px solid #16a34a;
+      background: rgba(20, 83, 45, 0.35);
+      color: #86efac;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .sync-pill.sending {
+      border-color: #eab308;
+      background: rgba(113, 63, 18, 0.45);
+      color: #fde047;
+    }
+    .sync-pill.error {
+      border-color: #ef4444;
+      background: rgba(127, 29, 29, 0.45);
+      color: #fca5a5;
+    }
   </style>
 </head>
 <body>
@@ -678,7 +703,10 @@
     </div>
     <div class="status" id="status-msg">กำลังเชื่อมต่อข้อมูลคลัง...</div>
     <div class="cache-sync-bar" id="cache-sync-bar">
-      <span id="cache-sync-meta" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">แคช: กำลังโหลด...</span>
+      <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1;">
+        <button type="button" class="sync-pill" id="sync-pill-btn" title="แตะเพื่อส่งคิวทันที">🟢 ซิงค์แล้ว</button>
+        <span id="cache-sync-meta" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">แคช: กำลังโหลด...</span>
+      </div>
       <div style="display:flex;gap:4px;flex:0 0 auto;">
         <button class="btn btn-sm btn-slate" id="btn-toggle-recent-rcv" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;" title="ดูประวัติยิงรับเข้า 20 รายการล่าสุดวันนี้">📜 ล่าสุด</button>
         <button class="btn btn-sm btn-slate" id="btn-sync-cache" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;">🔄 ซิงค์</button>
@@ -2026,12 +2054,73 @@
       const LS_BATCH_MODE_KEY = 'twin_bt_batch_mode';
       const LS_SCAN_QUEUE_KEY = 'twin_bt_scan_queue_v1';
       const BATCH_DUP_WINDOW_MS = 1200;
+      const BG_FLUSH_DEBOUNCE_MS = 1500;
+      const BG_FLUSH_BATCH_SIZE = 5;
+      const BG_MAX_RETRIES = 3;
+      const KEEP_WARM_INTERVAL_MS = 4 * 60 * 1000;
       let batchMode = false;
       let batchDrawerOpen = false;
       let batchSending = false;
+      let bgFlushTimer = null;
+      let bgRetryTimer = null;
+      let bgRetryCount = 0;
+      let lastGasWarmAt = Date.now();
       let scanQueue = [];
       let lastBatchKey = '';
       let lastBatchAt = 0;
+
+      function updateSyncStatusPill() {
+        const pill = document.getElementById('sync-pill-btn');
+        if (!pill) return;
+        const pendingCnt = scanQueue.filter(function (it) { return !it.failedReason; }).length;
+        const failCnt = scanQueue.filter(function (it) { return !!it.failedReason; }).length;
+        pill.classList.remove('sending', 'error');
+        if (batchSending) {
+          pill.classList.add('sending');
+          pill.textContent = '🟡 กำลังส่ง (' + Math.max(1, pendingCnt || scanQueue.length) + ')';
+        } else if (failCnt > 0 || bgRetryCount > 0) {
+          pill.classList.add('error');
+          pill.textContent = '🔴 รอส่งใหม่ (' + (failCnt + pendingCnt) + ')';
+        } else if (pendingCnt > 0) {
+          pill.classList.add('sending');
+          pill.textContent = '🟡 กำลังส่ง (' + pendingCnt + ')';
+        } else {
+          pill.textContent = '🟢 ซิงค์แล้ว';
+        }
+      }
+
+      function scheduleBgQueueFlush(immediate) {
+        clearTimeout(bgFlushTimer);
+        const pendingItems = scanQueue.filter(function (it) { return !it.failedReason; });
+        if (pendingItems.length === 0) {
+          updateSyncStatusPill();
+          return;
+        }
+        updateSyncStatusPill();
+        if (batchSending) return;
+        if (immediate || pendingItems.length >= BG_FLUSH_BATCH_SIZE) {
+          submitBatchQueue(true);
+        } else {
+          bgFlushTimer = setTimeout(function () {
+            submitBatchQueue(true);
+          }, BG_FLUSH_DEBOUNCE_MS);
+        }
+      }
+
+      function startKeepWarmPing() {
+        const sendWarmPing = function () {
+          if (document.visibilityState !== 'visible') return;
+          if (Date.now() - lastGasWarmAt < KEEP_WARM_INTERVAL_MS - 15000) return;
+          lastGasWarmAt = Date.now();
+          postGas('ping', {}).catch(function () {});
+        };
+        setInterval(sendWarmPing, KEEP_WARM_INTERVAL_MS);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') {
+            sendWarmPing();
+          }
+        });
+      }
 
       function playBatchSuccessBeep() {
         beep(1320, 55);
@@ -2093,6 +2182,7 @@
           sendBtn.disabled = batchSending || scanQueue.length === 0;
           sendBtn.textContent = batchSending ? 'กำลังส่ง...' : '🚀 ส่งทั้งหมด';
         }
+        updateSyncStatusPill();
         if (listEl) {
           if (scanQueue.length === 0) {
             listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:11.5px;padding:6px;">ยังไม่มีรายการในคิว — กดปุ่ม SCAN ยิงต่อเนื่องได้เลย</div>';
@@ -2212,6 +2302,17 @@
           ? ((parsed.product || 'KBF') + ' · ลัง ' + (parsed.runningNo || parsed.containerId || '-'))
           : (cachedHit ? (cachedHit.Pallet_QR + ' (' + (cachedHit.Location_ID || 'รอจัดเก็บ') + ')') : clean);
 
+        // Optimistic Local Cache Update (< 0.05 วิ) อัปเดต RAM ทันทีก่อนส่งพื้นหลัง
+        if (actMode === 'putaway' && cachedHit && cachedHit.Pallet_QR) {
+          const optLoc = document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '';
+          const optSlot = document.getElementById('batch-target-slot') ? (document.getElementById('batch-target-slot').value.trim() || '1') : '1';
+          if (optLoc) {
+            applyMobPalletDelta(Object.assign({}, cachedHit, { Location_ID: optLoc, Slot: optSlot, Status: 'STORED' }), '');
+          }
+        } else if (actMode === 'issue_full' && cachedHit && cachedHit.Pallet_QR) {
+          applyMobPalletDelta(null, cachedHit.Pallet_QR);
+        }
+
         scanQueue.push({
           id: 'Q' + now + '-' + Math.floor(Math.random() * 1000),
           qr: clean,
@@ -2224,33 +2325,54 @@
         });
         lastBatchKey = dedupeKey;
         lastBatchAt = now;
+        bgRetryCount = 0;
+        clearTimeout(bgRetryTimer);
         saveScanQueueToStorage();
         playBatchSuccessBeep();
         renderBatchQueueUI();
         setStatus('เข้าคิว #' + scanQueue.length + ': ' + displayLabel + ' — ยิงต่อได้เลย!', 'ok');
+        scheduleBgQueueFlush(false);
         setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 15);
       }
 
-      async function submitBatchQueue() {
+      async function submitBatchQueue(isAutoBg) {
         if (batchSending || scanQueue.length === 0) return;
+        clearTimeout(bgFlushTimer);
+        clearTimeout(bgRetryTimer);
         const modeSel = document.getElementById('batch-action-mode');
         const actMode = modeSel ? modeSel.value : 'receive';
         const targetLocation = document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '';
         const targetSlot = document.getElementById('batch-target-slot') ? document.getElementById('batch-target-slot').value.trim() : '';
         const basketNo = document.getElementById('batch-basket-no') ? document.getElementById('batch-basket-no').value.trim() : '';
         if (actMode === 'putaway' && !targetLocation) {
-          playBatchWarnBeep();
-          setStatus('กรุณาเลือกพิกัดปลายทางก่อนกดส่งทั้งหมด', 'err');
+          if (!isAutoBg) {
+            playBatchWarnBeep();
+            setStatus('กรุณาเลือกพิกัดปลายทางก่อนกดส่งทั้งหมด', 'err');
+          }
           return;
         }
+
+        // โหมดพื้นหลังอัตโนมัติส่งเฉพาะรายการใหม่ที่ยังไม่ failed (หากกดส่งเองจะส่ง retry ทั้งคิว)
+        const batchToSend = isAutoBg
+          ? scanQueue.filter(function (it) { return !it.failedReason; })
+          : scanQueue.slice();
+        if (batchToSend.length === 0) {
+          updateSyncStatusPill();
+          return;
+        }
+        const sendingIdSet = {};
+        batchToSend.forEach(function (it) { sendingIdSet[it.id] = true; });
 
         batchSending = true;
         renderBatchQueueUI();
         const t0 = Date.now();
-        const sentCount = scanQueue.length;
-        setStatus('กำลังส่งคิว ' + sentCount + ' รายการแบบชุดเดียวไปยัง Google Sheet + Supabase...');
+        const sentCount = batchToSend.length;
+        if (!isAutoBg) {
+          setStatus('กำลังส่งคิว ' + sentCount + ' รายการแบบชุดเดียวไปยัง Google Sheet + Supabase...');
+        }
         try {
-          const payloadItems = scanQueue.map(function (it) {
+          lastGasWarmAt = Date.now();
+          const payloadItems = batchToSend.map(function (it) {
             return { qr: it.qr, qty: it.qty || 0, scannedAt: it.scannedAt || '' };
           });
           const res = await postGas('batchProcessScans', {
@@ -2265,10 +2387,11 @@
           });
           if (!res || !res.ok) throw new Error((res && res.error) || 'ส่งคิวไม่สำเร็จ');
 
+          bgRetryCount = 0;
           const succeededList = Array.isArray(res.succeeded) ? res.succeeded : [];
           const failedList = Array.isArray(res.failed) ? res.failed : [];
 
-          // อัปเดต Local Cache ทันทีจากผลลัพธ์ของชุดข้อมูล
+          // อัปเดต Local Cache ทันทีจากผลลัพธ์ Delta ของชุดข้อมูล
           if (Array.isArray(res.removedQrs) && res.removedQrs.length > 0) {
             applyMobPalletDelta(null, res.removedQrs);
           }
@@ -2278,7 +2401,7 @@
             });
           }
 
-          // สร้างแผนที่เหตุผลผิดพลาด (คงไว้เฉพาะรายการที่ failed เพื่อให้พนักงานตรวจสอบ)
+          // สร้างแผนที่เหตุผลผิดพลาดเฉพาะรายการที่ส่งรอบนี้ (คงรายการที่ยิงเข้ามาใหม่ระหว่างส่งไว้ครบ!)
           const failMap = {};
           failedList.forEach(function (f) {
             const k = String(f.qr || '').trim();
@@ -2287,6 +2410,10 @@
           });
           const nextQueue = [];
           scanQueue.forEach(function (it) {
+            if (!sendingIdSet[it.id]) {
+              nextQueue.push(it); // รายการใหม่ที่ยิงเพิ่มระหว่างรอ GAS ตอบ
+              return;
+            }
             const reasons = failMap[it.qr];
             if (reasons && reasons.length > 0) {
               it.failedReason = reasons.shift();
@@ -2314,20 +2441,35 @@
           if (failedList.length > 0) {
             batchDrawerOpen = true;
             playBatchWarnBeep();
-            setStatus('ส่งเสร็จใน ' + sec + ' วิ · สำเร็จ ' + succeededList.length + ' / ผิดพลาด ' + failedList.length + ' รายการ (ค้างไว้ในคิวด้านล่าง)', 'err');
-          } else {
+            setStatus('ซิงก์เสร็จใน ' + sec + ' วิ · สำเร็จ ' + succeededList.length + ' / ผิดพลาด ' + failedList.length + ' รายการ', 'err');
+          } else if (!isAutoBg) {
             batchDrawerOpen = false;
             beep(1240, 120);
             setTimeout(function () { beep(1520, 140); }, 130);
             setStatus('ส่งสำเร็จครบทั้ง ' + succeededList.length + ' รายการ ใน ' + sec + ' วิ! (อัปเดตแคชแล้ว)', 'ok');
+          } else {
+            showMobMiniToast('🟢 ซิงก์พื้นหลังแล้ว ' + succeededList.length + ' รายการ (' + sec + ' วิ)');
           }
         } catch (e) {
-          playBatchWarnBeep();
-          setStatus('ส่งคิวไม่สำเร็จ: ' + e.message + ' (ข้อมูลยังอยู่ในคิวปลอดภัย)', 'err');
+          if (bgRetryCount < BG_MAX_RETRIES) {
+            bgRetryCount++;
+            const backoffMs = Math.pow(2, bgRetryCount) * 1000;
+            showMobMiniToast('🔴 เน็ตกระตุก — ลองส่งใหม่ครั้งที่ ' + bgRetryCount + '/' + BG_MAX_RETRIES + ' ใน ' + (backoffMs / 1000) + ' วิ');
+            bgRetryTimer = setTimeout(function () { submitBatchQueue(true); }, backoffMs);
+          } else {
+            playBatchWarnBeep();
+            setStatus('ส่งคิวไม่สำเร็จหลังลองใหม่ ' + BG_MAX_RETRIES + ' ครั้ง: ' + e.message + ' (แตะปุ่ม 🔴 เพื่อส่งใหม่)', 'err');
+          }
         } finally {
           batchSending = false;
           renderBatchQueueUI();
-          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+          // หากมีรายการใหม่ถูกยิงเพิ่มเข้ามาระหว่างที่กำลังส่งชุดก่อน ให้ตั้งรอบส่งต่ออัตโนมัติทันที
+          if (scanQueue.some(function (it) { return !it.failedReason; }) && bgRetryCount === 0) {
+            scheduleBgQueueFlush(false);
+          }
+          if (!isAutoBg) {
+            setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+          }
         }
       }
 
@@ -3854,6 +3996,22 @@
         setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
       });
 
+      document.getElementById('sync-pill-btn').addEventListener('click', function () {
+        if (scanQueue.length > 0) {
+          bgRetryCount = 0;
+          submitBatchQueue(false);
+        } else {
+          loadMobileCacheSnapshot(true);
+        }
+      });
+      window.addEventListener('online', function () {
+        if (scanQueue.length > 0 && !batchSending) {
+          bgRetryCount = 0;
+          showMobMiniToast('🟢 Wi-Fi กลับมาแล้ว — กำลังส่งคิวค้างอัตโนมัติ...');
+          submitBatchQueue(true);
+        }
+      });
+
       document.getElementById('btn-sync-cache').addEventListener('click', function () {
         loadMobileCacheSnapshot(true);
       });
@@ -3869,7 +4027,8 @@
         renderBatchQueueUI();
       });
       document.getElementById('btn-batch-send').addEventListener('click', function () {
-        submitBatchQueue();
+        bgRetryCount = 0;
+        submitBatchQueue(false);
       });
       document.getElementById('btn-batch-clear').addEventListener('click', function () {
         if (scanQueue.length === 0) return;
@@ -3931,6 +4090,10 @@
       }
       loadMobileCacheSnapshot(false);
       connectWaves();
+      startKeepWarmPing();
+      if (scanQueue.length > 0) {
+        setTimeout(function () { scheduleBgQueueFlush(false); }, 1200);
+      }
       if (btA500Mode) {
         setTimeout(function () { focusMobManualScanIfDesktop(true); }, 120);
       }
