@@ -668,6 +668,12 @@
       background: rgba(127, 29, 29, 0.45);
       color: #fca5a5;
     }
+    .btn-direct-active {
+      background: #059669 !important;
+      border-color: #34d399 !important;
+      color: #fff !important;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45);
+    }
   </style>
 </head>
 <body>
@@ -678,6 +684,7 @@
         <div class="sub" id="mob-header-sub">สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)</div>
       </div>
       <div class="head-actions">
+        <button class="btn btn-sm btn-slate" id="btn-toggle-direct-supa" type="button" title="ตั้งค่าโหมดยิงตรง Supabase (0.2s)" style="white-space:nowrap;">⚙️ ตั้งค่า Direct</button>
         <button class="btn btn-sm btn-slate" id="btn-toggle-batch" type="button" title="โหมดยิงรัวเก็บลงคิวแล้วส่งทีเดียว" style="white-space:nowrap;">⚡ ยิงรัว: ปิด</button>
         <button class="btn btn-sm btn-slate" id="btn-toggle-bta500" type="button" title="สลับโหมดเครื่องสแกน KEYENCE BT-A500 (จอ 3.5 นิ้ว)" style="white-space:nowrap;">🔫 โหมดเครื่องสแกน BT-A500</button>
         <button class="btn btn-sm btn-slate" id="btn-switch-mode" type="button" title="สลับโหมด" style="white-space:nowrap;">รับเข้า KBF</button>
@@ -711,6 +718,38 @@
         <button class="btn btn-sm btn-slate" id="btn-toggle-recent-rcv" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;" title="ดูประวัติยิงรับเข้า 20 รายการล่าสุดวันนี้">📜 ล่าสุด</button>
         <button class="btn btn-sm btn-slate" id="btn-sync-cache" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;">🔄 ซิงค์</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Direct Supabase (Singapore 0.2s) Settings Card (สำหรับ BT-A500 / มือถือ — ใช้เฉพาะ Publishable Key + PIN) -->
+  <div class="card" id="direct-supa-card" style="display:none;border:2px solid #10b981;">
+    <div class="head-row">
+      <div style="font-size:13.5px;font-weight:800;color:#6ee7b7;">⚡ ตั้งค่า Direct Supabase (0.2s)</div>
+      <button class="btn btn-sm btn-slate" id="btn-direct-supa-close" type="button" style="min-height:28px;padding:2px 8px;font-size:11px;">✕</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#a7f3d0;font-size:12px;font-weight:800;cursor:pointer;">
+      <input type="checkbox" id="chk-direct-supa-enabled" style="width:18px;height:18px;margin:0;flex:0 0 auto;">
+      <span>⚡ เปิดโหมดยิงตรง Supabase (0.2s)</span>
+    </label>
+    <div class="sub" style="margin-top:4px;">ใช้เฉพาะ <b>Publishable Key (sb_publishable_... / anon)</b> + <b>Scanner PIN</b> ผ่าน RPC (ห้ามใส่ Secret Key) — หากปิดจะกลับไปใช้ GAS เดิมอัตโนมัติ</div>
+    <label class="lbl">Supabase URL</label>
+    <input id="inp-direct-supa-url" placeholder="https://lyawopztemhgfsaavago.supabase.co" autocomplete="off">
+    <label class="lbl">Publishable Key (sb_publishable_... / anon)</label>
+    <input id="inp-direct-supa-key" placeholder="sb_publishable_..." autocomplete="off">
+    <div class="btn-row" style="margin-top:6px;">
+      <div style="flex:1;">
+        <label class="lbl" style="margin-top:0;">Scanner PIN</label>
+        <input id="inp-direct-supa-pin" type="password" inputmode="numeric" placeholder="รหัส PIN คลัง" autocomplete="off">
+      </div>
+      <div style="flex:1;">
+        <label class="lbl" style="margin-top:0;">ชื่อผู้ยิง (Operator)</label>
+        <input id="inp-direct-supa-operator" placeholder="BT-A500" autocomplete="off">
+      </div>
+    </div>
+    <div id="direct-supa-msg" style="font-size:11.5px;color:#94a3b8;margin-top:6px;"></div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn btn-success" id="btn-direct-supa-save" type="button">💾 บันทึก &amp; ทดสอบ</button>
+      <button class="btn btn-slate" id="btn-direct-supa-cancel" type="button" style="flex:0 0 auto;min-width:72px;">ปิด</button>
     </div>
   </div>
 
@@ -1393,6 +1432,197 @@
         }
       }
 
+      /* ===== ⚡ Direct Supabase RPC Mode (Singapore 0.2s — Publishable Key + PIN Only) ===== */
+      const LS_DIRECT_SUPA_KEY = 'twin_direct_supa_cfg_v1';
+      const DEFAULT_DIRECT_SUPA_URL = 'https://lyawopztemhgfsaavago.supabase.co';
+      let directSupaCfg = {
+        enabled: false,
+        url: DEFAULT_DIRECT_SUPA_URL,
+        publishableKey: '',
+        pin: '',
+        operatorName: 'BT-A500'
+      };
+
+      function loadDirectSupaCfg() {
+        try {
+          const raw = localStorage.getItem(LS_DIRECT_SUPA_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              directSupaCfg.enabled = !!parsed.enabled;
+              directSupaCfg.url = String(parsed.url || DEFAULT_DIRECT_SUPA_URL).trim().replace(/\/+$/, '') || DEFAULT_DIRECT_SUPA_URL;
+              const k = String(parsed.publishableKey || '').trim();
+              directSupaCfg.publishableKey = /^sb_secret_/i.test(k) ? '' : k;
+              directSupaCfg.pin = String(parsed.pin || '').trim();
+              directSupaCfg.operatorName = String(parsed.operatorName || 'BT-A500').trim() || 'BT-A500';
+            }
+          }
+        } catch (e) {}
+        syncDirectSupaUI();
+      }
+
+      function saveDirectSupaCfg() {
+        try {
+          localStorage.setItem(LS_DIRECT_SUPA_KEY, JSON.stringify(directSupaCfg));
+        } catch (e) {}
+        syncDirectSupaUI();
+      }
+
+      function isDirectSupabaseReady() {
+        return !!(
+          directSupaCfg.enabled &&
+          directSupaCfg.url &&
+          directSupaCfg.publishableKey &&
+          directSupaCfg.pin &&
+          !/^sb_secret_/i.test(directSupaCfg.publishableKey)
+        );
+      }
+
+      function syncDirectSupaUI() {
+        const btn = document.getElementById('btn-toggle-direct-supa');
+        const active = isDirectSupabaseReady();
+        if (btn) {
+          btn.classList.toggle('btn-direct-active', active);
+          btn.textContent = active ? '⚡ Direct 0.2s' : '⚙️ ตั้งค่า Direct';
+        }
+        const chk = document.getElementById('chk-direct-supa-enabled');
+        const urlEl = document.getElementById('inp-direct-supa-url');
+        const keyEl = document.getElementById('inp-direct-supa-key');
+        const pinEl = document.getElementById('inp-direct-supa-pin');
+        const opEl = document.getElementById('inp-direct-supa-operator');
+        if (chk) chk.checked = !!directSupaCfg.enabled;
+        if (urlEl) urlEl.value = directSupaCfg.url || DEFAULT_DIRECT_SUPA_URL;
+        if (keyEl) keyEl.value = directSupaCfg.publishableKey || '';
+        if (pinEl) pinEl.value = directSupaCfg.pin || '';
+        if (opEl) opEl.value = directSupaCfg.operatorName || 'BT-A500';
+      }
+
+      async function callSupabaseRpc(rpcName, bodyObj) {
+        if (!isDirectSupabaseReady()) {
+          throw new Error('ยังไม่ได้เปิดหรือตั้งค่า Direct Supabase (ต้องระบุ URL, Publishable Key และ PIN)');
+        }
+        const url = directSupaCfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + encodeURIComponent(rpcName);
+        const headers = {
+          'apikey': directSupaCfg.publishableKey,
+          'Content-Type': 'application/json'
+        };
+        if (directSupaCfg.publishableKey.indexOf('eyJ') === 0) {
+          headers['Authorization'] = 'Bearer ' + directSupaCfg.publishableKey;
+        }
+        const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(bodyObj || {})
+        });
+        const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const ms = Math.max(1, Math.round(t1 - t0));
+        const txt = await res.text();
+        let parsed = null;
+        try { parsed = txt ? JSON.parse(txt) : null; } catch (e) { parsed = txt; }
+        if (!res.ok) {
+          const errMsg = (parsed && typeof parsed === 'object' && (parsed.message || parsed.error || parsed.hint || parsed.details))
+            ? (parsed.message || parsed.error || parsed.hint || parsed.details)
+            : ('HTTP ' + res.status + ' ' + String(txt || '').slice(0, 140));
+          const err = new Error(errMsg);
+          err.status = res.status;
+          err.isAuthOrPin = (res.status === 401 || res.status === 403 || /pin|unauthorized|invalid/i.test(errMsg));
+          throw err;
+        }
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.ok === false) {
+          const msg = parsed.error || parsed.message || 'RPC ปฏิเสธคำขอ';
+          const err = new Error(msg);
+          err.isAuthOrPin = /pin|รหัสผ่าน|ไม่ถูกต้อง/i.test(msg);
+          throw err;
+        }
+        return { data: parsed, ms: ms };
+      }
+
+      function normalizeDirectSupaPallet(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const p = Array.isArray(raw) ? raw[0] : (raw.pallet || raw.item || raw.data || raw);
+        if (!p || typeof p !== 'object') return null;
+        const pick = function () {
+          for (let i = 0; i < arguments.length; i++) {
+            const v = p[arguments[i]];
+            if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+          }
+          return '';
+        };
+        const qr = String(pick('Pallet_QR', 'pallet_qr', 'qr')).trim();
+        if (!qr) return null;
+        const qty = Number(pick('Qty_OnHand', 'qty_onhand', 'Qty', 'qty', 'total_qty')) || 0;
+        const loc = String(pick('Location_ID', 'location_id')).trim();
+        return {
+          Pallet_QR: qr,
+          Location_ID: loc,
+          Slot: loc ? (String(pick('Slot', 'slot') || '1').trim() === '2' ? '2' : '1') : '',
+          SKU: String(pick('SKU', 'sku', 'product')).trim(),
+          Product_Name: String(pick('Product_Name', 'product_name', 'SKU', 'sku')).trim(),
+          Unit: String(pick('Unit', 'unit') || 'ชิ้น').trim(),
+          Qty: qty,
+          Qty_OnHand: qty,
+          Min_Stock: Number(pick('Min_Stock', 'min_stock')) || 0,
+          Lot_No: String(pick('Lot_No', 'lot_no', 'Job_ID', 'job_id')).trim(),
+          Sale_Order: String(pick('Sale_Order', 'sale_order')).trim(),
+          Job_ID: String(pick('Job_ID', 'job_id')).trim(),
+          Qty_Per_Carton: Number(pick('Qty_Per_Carton', 'qty_per_carton')) || '',
+          Carton_Count: Number(pick('Carton_Count', 'carton_count')) || '',
+          Total_Cartons: Number(pick('Total_Cartons', 'total_cartons')) || '',
+          Packing_Range: String(pick('Packing_Range', 'packing_range')).trim(),
+          Leader: String(pick('Leader', 'leader')).trim(),
+          Container_IDs: String(pick('Container_IDs', 'container_ids')).trim(),
+          Status: loc ? 'STORED' : 'WAITING_PUTAWAY',
+          Updated_At: String(pick('Updated_At', 'updated_at')).trim()
+        };
+      }
+
+      function buildDirectReceiveItem(rawQr, qtyHint, scannedAt) {
+        const clean = normalizeScannerInput(rawQr);
+        const parsed = parseTwinQrInput(clean);
+        if (parsed.type === 'kbf_carton') {
+          const cid = parsed.containerId || (parsed.jobId && parsed.runningNo ? (parsed.jobId + '-' + parsed.runningNo) : '');
+          const qpc = parsed.qtyPerCarton > 0 ? parsed.qtyPerCarton : (Number(qtyHint) || 1);
+          const autoQr = buildMobNextPalletQrFromSo(parsed.saleOrder) || '';
+          return {
+            qr: clean,
+            pallet_qr: autoQr,
+            sale_order: parsed.saleOrder || '',
+            job_id: parsed.jobId || '',
+            sku: parsed.product || '',
+            product_name: parsed.product || '',
+            qty_per_carton: qpc,
+            carton_count: 1,
+            total_cartons: parsed.totalCartons || 0,
+            total_qty: qpc,
+            packing_range: parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1'),
+            location_id: '',
+            slot: '',
+            leader: parsed.leader || '',
+            container_id: cid,
+            scanned_at: scannedAt || new Date().toISOString()
+          };
+        }
+        const hit = findExistingPalletForPutaway(clean);
+        return {
+          qr: clean,
+          pallet_qr: hit ? hit.Pallet_QR : clean,
+          sale_order: hit ? (hit.Sale_Order || '') : '',
+          job_id: hit ? (hit.Job_ID || '') : '',
+          sku: hit ? (hit.SKU || '') : '',
+          product_name: hit ? (hit.Product_Name || hit.SKU || '') : '',
+          qty_per_carton: hit ? (Number(hit.Qty_Per_Carton) || 0) : 0,
+          carton_count: 1,
+          total_qty: Number(qtyHint) || (hit ? (Number(hit.Qty_OnHand) || 0) : 1),
+          packing_range: hit ? (hit.Packing_Range || '') : '',
+          location_id: hit ? (hit.Location_ID || '') : '',
+          slot: hit ? (hit.Slot || '') : '',
+          leader: hit ? (hit.Leader || '') : '',
+          container_id: '',
+          scanned_at: scannedAt || new Date().toISOString()
+        };
+      }
+
       const mobKbfInFlightCids = {};
       let mobKbfAutoCount = 0;
 
@@ -1512,8 +1742,57 @@
 
           mobKbfInFlightCids[cidUp] = true;
           beep(860, 70);
-          setStatus('กำลังบันทึกรอจัดเก็บอัตโนมัติ: ' + skuAuto + ' · ลัง ' + cid + '...');
+          setStatus(
+            isDirectSupabaseReady()
+              ? ('⚡ ยิงตรง Supabase: ' + skuAuto + ' · ลัง ' + cid + '...')
+              : ('กำลังบันทึกรอจัดเก็บอัตโนมัติ: ' + skuAuto + ' · ลัง ' + cid + '...')
+          );
           try {
+            if (isDirectSupabaseReady()) {
+              const directItem = buildDirectReceiveItem(normalizedRaw, autoQty, new Date().toISOString());
+              const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
+                p_pin: directSupaCfg.pin,
+                p_operator_name: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live'),
+                p_operator_email: '',
+                p_scan_mode: 'BT-A500-DIRECT',
+                p_items: [directItem]
+              });
+              const d = rpcRes.data || {};
+              const failedArr = Array.isArray(d.failed) ? d.failed : [];
+              if (failedArr.length > 0) {
+                throw new Error(failedArr[0].reason || failedArr[0].error || 'รับเข้าไม่สำเร็จ');
+              }
+              mobKbfAutoCount++;
+              const succFirst = (Array.isArray(d.succeeded) && d.succeeded[0]) ? d.succeeded[0] : (Array.isArray(d.items) && d.items[0] ? d.items[0] : d);
+              const palNorm = normalizeDirectSupaPallet(succFirst) || {
+                Pallet_QR: String((succFirst && (succFirst.pallet_qr || succFirst.Pallet_QR)) || directItem.pallet_qr || ('PLT-' + cid)),
+                Location_ID: '',
+                Slot: '',
+                SKU: skuAuto,
+                Product_Name: skuAuto,
+                Unit: 'ชิ้น',
+                Qty: autoQty,
+                Qty_OnHand: autoQty,
+                Sale_Order: parsed.saleOrder || '',
+                Job_ID: parsed.jobId || '',
+                Qty_Per_Carton: parsed.qtyPerCarton || '',
+                Carton_Count: Number(succFirst && (succFirst.carton_count || succFirst.Carton_Count)) || 1,
+                Total_Cartons: parsed.totalCartons || '',
+                Packing_Range: autoRange,
+                Leader: parsed.leader || '',
+                Container_IDs: cid,
+                Status: 'WAITING_PUTAWAY'
+              };
+              applyMobPalletDelta(palNorm, '');
+              const pill = document.getElementById('m-kbf-count-pill');
+              if (pill) pill.textContent = '⚡ บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง';
+              beep(1280, 90);
+              setStatus(
+                '⚡ ' + rpcRes.ms + ' ms · รับเข้า ' + palNorm.Pallet_QR + ' (' + skuAuto + ' · ' + Number(palNorm.Qty_OnHand || autoQty).toLocaleString('th-TH') + ' ชิ้น) — ยิงลังถัดไปต่อได้เลย',
+                'ok'
+              );
+              return;
+            }
             const res = await postGas('savePallet', {
               data: {
                 palletQr: '',
@@ -1596,7 +1875,28 @@
             connectWaves(false);
           } catch (e) {
             beep(240, 220);
-            setStatus('บันทึกอัตโนมัติไม่สำเร็จ: ' + (e && e.message ? e.message : String(e)), 'err');
+            const errTxt = (e && e.message) ? e.message : String(e);
+            if (isDirectSupabaseReady()) {
+              // เก็บลงคิว localStorage กันข้อมูลหายเมื่อ Direct Supabase ล้มเหลว/PIN ผิด
+              if (!scanQueue.some(function (q) { return q.dedupeKey === cidUp; })) {
+                scanQueue.push({
+                  id: 'Q' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                  qr: normalizedRaw,
+                  dedupeKey: cidUp,
+                  displayLabel: skuAuto + ' · ลัง ' + (parsed.runningNo || cid),
+                  sku: skuAuto,
+                  qty: autoQty,
+                  scannedAt: formatClockNow(),
+                  failedReason: e && e.isAuthOrPin ? ('PIN ไม่ถูกต้อง: ' + errTxt) : errTxt
+                });
+                saveScanQueueToStorage();
+                batchDrawerOpen = true;
+                renderBatchQueueUI();
+              }
+              setStatus((e && e.isAuthOrPin ? '🔴 PIN Direct ไม่ถูกต้อง: ' : '🔴 Direct Supabase ล้มเหลว: ') + errTxt + ' (เก็บลงคิวไว้ลองส่งใหม่แล้ว)', 'err');
+            } else {
+              setStatus('บันทึกอัตโนมัติไม่สำเร็จ: ' + errTxt, 'err');
+            }
           } finally {
             delete mobKbfInFlightCids[cidUp];
           }
@@ -2368,23 +2668,61 @@
         const t0 = Date.now();
         const sentCount = batchToSend.length;
         if (!isAutoBg) {
-          setStatus('กำลังส่งคิว ' + sentCount + ' รายการแบบชุดเดียวไปยัง Google Sheet + Supabase...');
+          setStatus(
+            (isDirectSupabaseReady() && actMode === 'receive')
+              ? ('⚡ ยิงตรง Supabase ' + sentCount + ' รายการแบบชุดเดียว...')
+              : ('กำลังส่งคิว ' + sentCount + ' รายการแบบชุดเดียวไปยัง Google Sheet + Supabase...')
+          );
         }
         try {
           lastGasWarmAt = Date.now();
-          const payloadItems = batchToSend.map(function (it) {
-            return { qr: it.qr, qty: it.qty || 0, scannedAt: it.scannedAt || '' };
-          });
-          const res = await postGas('batchProcessScans', {
-            data: {
-              actionMode: actMode,
-              targetLocation: targetLocation,
-              targetSlot: targetSlot,
-              basketNo: basketNo,
-              operator: btA500Mode ? 'BT-A500' : 'Mobile-Live',
-              items: payloadItems
-            }
-          });
+          const useDirectBatch = (isDirectSupabaseReady() && actMode === 'receive');
+          let res = null;
+          let directMs = 0;
+          if (useDirectBatch) {
+            const directItems = batchToSend.map(function (it) {
+              return buildDirectReceiveItem(it.qr, it.qty || 0, it.scannedAt || new Date().toISOString());
+            });
+            const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
+              p_pin: directSupaCfg.pin,
+              p_operator_name: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live'),
+              p_operator_email: '',
+              p_scan_mode: 'BT-A500-DIRECT',
+              p_items: directItems
+            });
+            directMs = rpcRes.ms;
+            const d = rpcRes.data || {};
+            const rawSucc = Array.isArray(d.succeeded) ? d.succeeded : (Array.isArray(d.items) ? d.items : []);
+            const rawFail = Array.isArray(d.failed) ? d.failed : [];
+            const updPals = [];
+            (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x) {
+              const np = normalizeDirectSupaPallet(x);
+              if (np) updPals.push(np);
+            });
+            res = {
+              ok: true,
+              succeeded: rawSucc.length > 0 ? rawSucc : (rawFail.length === 0 ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
+              failed: rawFail.map(function (f) {
+                return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
+              }),
+              updatedPallets: updPals,
+              removedQrs: Array.isArray(d.removedQrs) ? d.removedQrs : []
+            };
+          } else {
+            const payloadItems = batchToSend.map(function (it) {
+              return { qr: it.qr, qty: it.qty || 0, scannedAt: it.scannedAt || '' };
+            });
+            res = await postGas('batchProcessScans', {
+              data: {
+                actionMode: actMode,
+                targetLocation: targetLocation,
+                targetSlot: targetSlot,
+                basketNo: basketNo,
+                operator: btA500Mode ? 'BT-A500' : 'Mobile-Live',
+                items: payloadItems
+              }
+            });
+          }
           if (!res || !res.ok) throw new Error((res && res.error) || 'ส่งคิวไม่สำเร็จ');
 
           bgRetryCount = 0;
@@ -2438,20 +2776,29 @@
           }
 
           const sec = ((Date.now() - t0) / 1000).toFixed(1);
+          const speedTxt = directMs > 0 ? ('⚡ ' + directMs + ' ms') : (sec + ' วิ');
           if (failedList.length > 0) {
             batchDrawerOpen = true;
             playBatchWarnBeep();
-            setStatus('ซิงก์เสร็จใน ' + sec + ' วิ · สำเร็จ ' + succeededList.length + ' / ผิดพลาด ' + failedList.length + ' รายการ', 'err');
+            setStatus('ซิงก์เสร็จใน ' + speedTxt + ' · สำเร็จ ' + succeededList.length + ' / ผิดพลาด ' + failedList.length + ' รายการ', 'err');
           } else if (!isAutoBg) {
             batchDrawerOpen = false;
             beep(1240, 120);
             setTimeout(function () { beep(1520, 140); }, 130);
-            setStatus('ส่งสำเร็จครบทั้ง ' + succeededList.length + ' รายการ ใน ' + sec + ' วิ! (อัปเดตแคชแล้ว)', 'ok');
+            setStatus(speedTxt + ' · ส่งสำเร็จครบทั้ง ' + succeededList.length + ' รายการ! (อัปเดตแคชแล้ว)', 'ok');
           } else {
-            showMobMiniToast('🟢 ซิงก์พื้นหลังแล้ว ' + succeededList.length + ' รายการ (' + sec + ' วิ)');
+            showMobMiniToast('🟢 ' + speedTxt + ' · ซิงก์พื้นหลังแล้ว ' + succeededList.length + ' รายการ');
           }
         } catch (e) {
-          if (bgRetryCount < BG_MAX_RETRIES) {
+          if (e && e.isAuthOrPin) {
+            batchDrawerOpen = true;
+            playBatchWarnBeep();
+            scanQueue.forEach(function (it) {
+              if (sendingIdSet[it.id]) it.failedReason = 'PIN / คีย์ Direct ไม่ถูกต้อง: ' + e.message;
+            });
+            saveScanQueueToStorage();
+            setStatus('🔴 PIN หรือคีย์ Direct Supabase ไม่ถูกต้อง: ' + e.message + ' (คิวถูกเก็บไว้ในเครื่องปลอดภัย)', 'err');
+          } else if (bgRetryCount < BG_MAX_RETRIES) {
             bgRetryCount++;
             const backoffMs = Math.pow(2, bgRetryCount) * 1000;
             showMobMiniToast('🔴 เน็ตกระตุก — ลองส่งใหม่ครั้งที่ ' + bgRetryCount + '/' + BG_MAX_RETRIES + ' ใน ' + (backoffMs / 1000) + ' วิ');
@@ -2536,9 +2883,39 @@
         }
 
         const parsedPick = parseTwinQrInput(clean);
-        const matchedPallet = renderInstantPalletCard(clean);
+        let matchedPallet = renderInstantPalletCard(clean);
         lastMatchedPallet = matchedPallet || null;
         if (matchedPallet) beep(920, 90);
+
+        // โหมด Direct Supabase (0.2s): เช็คพาเลทตรงจาก Supabase RPC พร้อมแสดงความเร็วเป็น ms
+        if (isDirectSupabaseReady()) {
+          try {
+            const rpcLookup = await callSupabaseRpc('rpc_fast_lookup_pallet', {
+              p_pin: directSupaCfg.pin,
+              p_qr: clean
+            });
+            const freshPal = normalizeDirectSupaPallet(rpcLookup.data);
+            if (freshPal) {
+              applyMobPalletDelta(freshPal, '');
+              matchedPallet = renderInstantPalletCard(freshPal.Pallet_QR);
+              lastMatchedPallet = matchedPallet || freshPal;
+              if (!matchedPallet) beep(980, 80);
+              setStatus('⚡ ' + rpcLookup.ms + ' ms · พบพาเลท ' + freshPal.Pallet_QR + ' (' + (freshPal.SKU || '-') + ' · ' + Number(freshPal.Qty_OnHand || 0).toLocaleString('th-TH') + ' ' + (freshPal.Unit || 'ชิ้น') + ')', 'ok');
+            } else if (!matchedPallet) {
+              beep(300, 140);
+              setStatus('⚡ ' + rpcLookup.ms + ' ms · ไม่พบข้อมูลพาเลทสำหรับ ' + clean, 'err');
+            } else {
+              setStatus('⚡ ' + rpcLookup.ms + ' ms · แสดงข้อมูล ' + clean + ' แล้ว', 'ok');
+            }
+          } catch (directErr) {
+            if (directErr && directErr.isAuthOrPin) {
+              beep(240, 200);
+              setStatus('🔴 PIN Direct Supabase ไม่ถูกต้อง: ' + directErr.message, 'err');
+              setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
+              return;
+            }
+          }
+        }
 
         if (parsedPick.type === 'kbf_carton' && !matchedPallet) {
           document.getElementById('confirm-card').style.display = 'none';
@@ -3932,17 +4309,52 @@
         if (sumEl) sumEl.textContent = 'กำลังดึงประวัติการยิงรับเข้าวันนี้...';
         if (listEl) listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:10px;font-size:12px;">กำลังโหลด...</div>';
         try {
-          const todayStr = getMobTodayYmd();
-          const res = await postGas('getReceiveHistory', {
-            data: { dateFrom: todayStr, dateTo: todayStr, limit: 20 }
-          });
-          if (!res || !res.ok) throw new Error((res && res.error) || 'โหลดประวัติไม่สำเร็จ');
-          const sum = res.summary || (res.data && res.data.summary) || {};
-          const items = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
+          let sum = {};
+          let items = [];
+          let speedLabel = '';
+          if (isDirectSupabaseReady()) {
+            const rpcHist = await callSupabaseRpc('rpc_fast_recent_history', {
+              p_pin: directSupaCfg.pin,
+              p_limit: 20
+            });
+            speedLabel = ' · ⚡ ' + rpcHist.ms + ' ms';
+            const rawData = rpcHist.data;
+            const rawList = Array.isArray(rawData)
+              ? rawData
+              : (Array.isArray(rawData && rawData.items) ? rawData.items : []);
+            items = rawList.map(function (r) {
+              return {
+                History_ID: String(r.history_id || r.History_ID || ''),
+                Received_At: String(r.received_at || r.Received_At || ''),
+                Pallet_QR: String(r.pallet_qr || r.Pallet_QR || ''),
+                SKU: String(r.sku || r.SKU || ''),
+                Carton_Count: Number(r.carton_count !== undefined ? r.carton_count : r.Carton_Count) || 0,
+                Total_Qty: Number(r.total_qty !== undefined ? r.total_qty : (r.Total_Qty !== undefined ? r.Total_Qty : r.qty)) || 0,
+                Location_ID: String(r.location_id || r.Location_ID || ''),
+                Slot: String(r.slot || r.Slot || ''),
+                Scan_Mode: String(r.scan_mode || r.Scan_Mode || 'BT-A500-DIRECT'),
+                Operator_Name: String(r.operator_name || r.Operator_Name || '')
+              };
+            });
+            sum = (rawData && rawData.summary) ? rawData.summary : {
+              todayTransactions: items.length,
+              totalCartons: items.reduce(function (a, x) { return a + (Number(x.Carton_Count) || 0); }, 0),
+              totalPieces: items.reduce(function (a, x) { return a + (Number(x.Total_Qty) || 0); }, 0)
+            };
+          } else {
+            const todayStr = getMobTodayYmd();
+            const res = await postGas('getReceiveHistory', {
+              data: { dateFrom: todayStr, dateTo: todayStr, limit: 20 }
+            });
+            if (!res || !res.ok) throw new Error((res && res.error) || 'โหลดประวัติไม่สำเร็จ');
+            sum = res.summary || (res.data && res.data.summary) || {};
+            items = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
+          }
           if (sumEl) {
             sumEl.innerHTML = 'วันนี้: <b style="color:#4ade80;">' + (Number(sum.todayTransactions) || 0) + '</b> ครั้ง · ' +
               '<b style="color:#38bdf8;">' + (Number(sum.totalCartons) || 0) + '</b> ลัง · ' +
-              '<b style="color:#fbbf24;">' + (Number(sum.totalPieces) || 0).toLocaleString('th-TH') + '</b> ชิ้น';
+              '<b style="color:#fbbf24;">' + (Number(sum.totalPieces) || 0).toLocaleString('th-TH') + '</b> ชิ้น' +
+              (speedLabel ? ('<span style="color:#34d399;font-weight:700;">' + esc(speedLabel) + '</span>') : '');
           }
           if (!listEl) return;
           if (items.length === 0) {
@@ -4050,6 +4462,81 @@
         setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
       });
 
+      /* ===== Direct Supabase Settings Card Events ===== */
+      document.getElementById('btn-toggle-direct-supa').addEventListener('click', function () {
+        const card = document.getElementById('direct-supa-card');
+        if (!card) return;
+        const willShow = card.style.display === 'none';
+        card.style.display = willShow ? 'block' : 'none';
+        if (willShow) {
+          syncDirectSupaUI();
+          const msgEl = document.getElementById('direct-supa-msg');
+          if (msgEl) msgEl.textContent = isDirectSupabaseReady() ? 'สถานะ: ⚡ เปิดใช้งาน Direct Supabase (0.2s) อยู่' : 'สถานะ: ใช้ GAS Backend ปกติ';
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
+        }
+      });
+      ['btn-direct-supa-close', 'btn-direct-supa-cancel'].forEach(function (id) {
+        const b = document.getElementById(id);
+        if (b) {
+          b.addEventListener('click', function () {
+            const card = document.getElementById('direct-supa-card');
+            if (card) card.style.display = 'none';
+            setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
+          });
+        }
+      });
+      document.getElementById('btn-direct-supa-save').addEventListener('click', async function () {
+        const enabled = !!(document.getElementById('chk-direct-supa-enabled') && document.getElementById('chk-direct-supa-enabled').checked);
+        const url = String(document.getElementById('inp-direct-supa-url').value || DEFAULT_DIRECT_SUPA_URL).trim().replace(/\/+$/, '');
+        const key = String(document.getElementById('inp-direct-supa-key').value || '').trim();
+        const pin = String(document.getElementById('inp-direct-supa-pin').value || '').trim();
+        const opName = String(document.getElementById('inp-direct-supa-operator').value || 'BT-A500').trim() || 'BT-A500';
+        const msgEl = document.getElementById('direct-supa-msg');
+
+        if (/^sb_secret_/i.test(key)) {
+          if (msgEl) msgEl.innerHTML = '<span style="color:#fca5a5;font-weight:700;">⛔ ห้ามใช้ Secret Key (sb_secret_...) บนหน้าเว็บ! กรุณาใช้ Publishable Key (sb_publishable_... / anon) เท่านั้น</span>';
+          playBatchWarnBeep();
+          return;
+        }
+        if (enabled && (!url || !key || !pin)) {
+          if (msgEl) msgEl.innerHTML = '<span style="color:#fca5a5;font-weight:700;">กรุณากรอก Supabase URL, Publishable Key และ Scanner PIN ให้ครบ</span>';
+          playBatchWarnBeep();
+          return;
+        }
+
+        directSupaCfg = { enabled: enabled, url: url || DEFAULT_DIRECT_SUPA_URL, publishableKey: key, pin: pin, operatorName: opName };
+        saveDirectSupaCfg();
+
+        if (!enabled) {
+          if (msgEl) msgEl.innerHTML = '<span style="color:#94a3b8;">ปิดโหมด Direct แล้ว — กลับไปใช้ GAS Backend เดิม</span>';
+          showMobMiniToast('ปิด Direct Supabase — ใช้ GAS Backend เดิม');
+          return;
+        }
+
+        const btn = document.getElementById('btn-direct-supa-save');
+        if (btn) btn.disabled = true;
+        if (msgEl) msgEl.innerHTML = '<span style="color:#38bdf8;">กำลังทดสอบการเชื่อมต่อ RPC ไปยัง Supabase Singapore...</span>';
+        try {
+          const testRes = await callSupabaseRpc('rpc_fast_recent_history', { p_pin: pin, p_limit: 1 });
+          beep(1280, 100);
+          if (msgEl) msgEl.innerHTML = '<span style="color:#4ade80;font-weight:700;">✅ เชื่อมต่อ Direct Supabase สำเร็จ! ความเร็ว ⚡ ' + testRes.ms + ' ms</span>';
+          showMobMiniToast('⚡ Direct Supabase พร้อมใช้งาน (' + testRes.ms + ' ms)');
+          setTimeout(function () {
+            const card = document.getElementById('direct-supa-card');
+            if (card) card.style.display = 'none';
+            focusMobManualScanIfDesktop(btA500Mode);
+          }, 900);
+        } catch (err) {
+          playBatchWarnBeep();
+          if (msgEl) msgEl.innerHTML = '<span style="color:#fca5a5;font-weight:700;">🔴 ทดสอบไม่สำเร็จ: ' + esc(err.message) + '</span>';
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      loadDirectSupaCfg();
       applyBtA500Mode(detectInitialBtA500Mode(), false);
       loadScanQueueFromStorage();
       let initialBatchMode = false;
