@@ -699,8 +699,104 @@
         return '<span class="pill">โซน ' + esc(z) + '</span>';
       }
 
-      function parseTwinQrInput(raw) {
+      /* ===== แปลงแป้นพิมพ์ไทย (Kedmanee) -> อังกฤษอัตโนมัติ สำหรับเครื่องสแกน USB/Wireless/BT (HID) ===== */
+      const THAI_KEDMANEE_SRC =
+        'ๅ/-ภถุึคตจขช' +
+        'ๆไำพะัีรนยบลฃ' +
+        'ฟหกดเ้่าสวง' +
+        'ผปแอิืทมใฝ' +
+        '+๑๒๓๔ู฿๕๖๗๘๙' +
+        '๐"ฎฑธํ๊ณฯญฐ,ฅ' +
+        'ฤฆฏโฌ็๋ษศซ.' +
+        '()ฉฮฺ์?ฒฬฦ';
+      const THAI_KEDMANEE_DST =
+        '1234567890-=' +
+        'qwertyuiop[]\\' +
+        'asdfghjkl;\'' +
+        'zxcvbnm,./' +
+        '!@#$%^&*()_+' +
+        'QWERTYUIOP{}|' +
+        'ASDFGHJKL:"' +
+        'ZXCVBNM<>?';
+      const THAI_KEDMANEE_MAP = (function () {
+        const m = {};
+        const len = Math.min(THAI_KEDMANEE_SRC.length, THAI_KEDMANEE_DST.length);
+        for (let i = 0; i < len; i++) {
+          m[THAI_KEDMANEE_SRC.charAt(i)] = THAI_KEDMANEE_DST.charAt(i);
+        }
+        return m;
+      })();
+      let lastThaiFixToastAt = 0;
+      let thaiFixToastTimer = null;
+
+      function showMobMiniToast(msg) {
+        let elToast = document.getElementById('mob-mini-toast');
+        if (!elToast) {
+          elToast = document.createElement('div');
+          elToast.id = 'mob-mini-toast';
+          elToast.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.45);pointer-events:none;transition:opacity 0.2s;';
+          document.body.appendChild(elToast);
+        }
+        elToast.textContent = msg;
+        elToast.style.opacity = '1';
+        clearTimeout(thaiFixToastTimer);
+        thaiFixToastTimer = setTimeout(function () {
+          if (elToast) elToast.style.opacity = '0';
+        }, 1800);
+      }
+
+      function looksLikeMobWarehouseCode(cand) {
+        const s = String(cand || '').trim();
+        if (!s) return false;
+        if (s.charAt(0) === '{' && s.charAt(s.length - 1) === '}') {
+          try {
+            const obj = JSON.parse(s);
+            if (obj && typeof obj === 'object' && !Array.isArray(obj)) return true;
+          } catch (e) {}
+        }
+        if (/^(PLT|ORD|WV|LOG)[-_][A-Z0-9._-]+$/i.test(s)) return true;
+        if (/^[A-Z]\d{2}-B\d{2}-L\d+$/i.test(s)) return true;
+        if (/^[A-Z0-9][A-Z0-9_-]{2,}$/.test(s) && /\d/.test(s)) return true;
+        if (/^[A-Za-z]{2,8}[-_][A-Za-z0-9_-]{2,}$/.test(s) && /\d/.test(s)) return true;
+        if (Array.isArray(cachedPallets) && cachedPallets.length > 0) {
+          const up = s.toUpperCase();
+          if (cachedPallets.some(function (p) {
+            if (String(p.Pallet_QR || '').trim().toUpperCase() === up) return true;
+            if (String(p.SKU || '').trim().toUpperCase() === up) return true;
+            if (String(p.Location_ID || '').trim().toUpperCase() === up) return true;
+            if (String(p.Sale_Order || '').trim().toUpperCase() === up) return true;
+            if (String(p.Job_ID || '').trim().toUpperCase() === up) return true;
+            return parseCidList(p.Container_IDs).some(function (c) { return c.toUpperCase() === up; });
+          })) return true;
+        }
+        return false;
+      }
+
+      function normalizeScannerInput(raw, opts) {
         const text = String(raw === null || raw === undefined ? '' : raw).trim();
+        if (!text) return '';
+        if (!/[\u0E00-\u0E7F]/.test(text)) return text;
+        let out = '';
+        for (let i = 0; i < text.length; i++) {
+          const ch = text.charAt(i);
+          out += Object.prototype.hasOwnProperty.call(THAI_KEDMANEE_MAP, ch) ? THAI_KEDMANEE_MAP[ch] : ch;
+        }
+        const cand = out.trim();
+        if (cand && cand !== text && looksLikeMobWarehouseCode(cand)) {
+          if (!(opts && opts.silent)) {
+            const now = Date.now();
+            if (now - lastThaiFixToastAt >= 800) {
+              lastThaiFixToastAt = now;
+              showMobMiniToast('แปลงแป้นไทย→ENG อัตโนมัติ');
+            }
+          }
+          return cand;
+        }
+        return text;
+      }
+
+      function parseTwinQrInput(raw) {
+        const text = normalizeScannerInput(raw);
         if (!text) return { type: 'empty', raw: '', code: '' };
         const startIdx = text.indexOf('{');
         const endIdx = text.lastIndexOf('}');
@@ -875,7 +971,8 @@
       }
 
       async function handleMobKbfScan(raw) {
-        const parsed = parseTwinQrInput(raw);
+        const normalizedRaw = normalizeScannerInput(raw);
+        const parsed = parseTwinQrInput(normalizedRaw);
         if (parsed.type === 'pallet_qr') {
           document.getElementById('m-kbf-qr').value = parsed.palletQr;
           beep(920, 80);
@@ -1348,7 +1445,7 @@
       }
 
       async function lookupCode(code) {
-        const clean = String(code || '').trim();
+        const clean = normalizeScannerInput(code);
         if (!clean) return;
         const now = Date.now();
         if (clean.toUpperCase() === lastLookupCode && (now - lastLookupAt) < 400) return;
@@ -1634,28 +1731,121 @@
       document.getElementById('m-qr-photo').addEventListener('change', scanPhotoFile);
       document.getElementById('m-qr-photo-fallback').addEventListener('change', scanPhotoFile);
       document.getElementById('m-qr-gallery').addEventListener('change', scanPhotoFile);
+      function isMobEditableEl(node) {
+        if (!node || node === document.body || node === document.documentElement) return false;
+        const tag = String(node.tagName || '').toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!node.isContentEditable;
+      }
+
+      function focusMobManualScanIfDesktop(force) {
+        const manualInp = document.getElementById('m-manual-code');
+        if (!manualInp || manualInp.disabled) return;
+        const active = document.activeElement;
+        if (!force && isMobEditableEl(active) && active !== manualInp) return;
+        const isPointerFine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+        if (force || active === manualInp || isPointerFine) {
+          try { manualInp.focus({ preventScroll: true }); } catch (e) { try { manualInp.focus(); } catch (e2) {} }
+        }
+      }
+
       document.getElementById('btn-m-manual').addEventListener('click', function () {
-        lookupCode(document.getElementById('m-manual-code').value);
+        const inp = document.getElementById('m-manual-code');
+        const clean = normalizeScannerInput(inp ? inp.value : '');
+        if (inp && clean && inp.value.trim() !== clean) inp.value = clean;
+        lookupCode(clean);
       });
       document.getElementById('m-manual-code').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
           e.preventDefault();
           clearTimeout(autoTypeTimer);
-          lookupCode(e.target.value);
+          const clean = normalizeScannerInput(e.target.value);
+          if (clean && e.target.value.trim() !== clean) e.target.value = clean;
+          lookupCode(clean);
         }
+      });
+      document.getElementById('m-manual-code').addEventListener('paste', function (e) {
+        clearTimeout(autoTypeTimer);
+        const targetEl = e.target;
+        setTimeout(function () {
+          const clean = normalizeScannerInput(targetEl.value);
+          if (clean && targetEl.value.trim() !== clean) targetEl.value = clean;
+          if (clean && clean.indexOf('{') !== -1 && clean.indexOf('}') !== -1) {
+            lookupCode(clean);
+          }
+        }, 40);
       });
       document.getElementById('m-manual-code').addEventListener('input', function (e) {
         clearTimeout(autoTypeTimer);
-        const v = e.target.value.trim().toUpperCase();
-        if (v.length < 3) return;
+        const targetEl = e.target;
+        const rawVal = targetEl.value;
+        if (String(rawVal || '').trim().length < 3) return;
         autoTypeTimer = setTimeout(function () {
+          const clean = normalizeScannerInput(rawVal);
+          if (!clean) return;
+          if (clean !== rawVal.trim()) targetEl.value = clean;
+          // กรณีสแกน QR ลัง KBF แบบไม่ได้ส่ง Enter ต่อท้าย
+          const sIdx = clean.indexOf('{');
+          const eIdx = clean.lastIndexOf('}');
+          if (sIdx >= 0 && eIdx > sIdx && /"containerid"/i.test(clean)) {
+            const parsed = parseTwinQrInput(clean);
+            if (parsed.type === 'kbf_carton' && parsed.containerId) {
+              lookupCode(clean);
+              return;
+            }
+          }
+          const v = clean.toUpperCase();
           const hit = cachedPallets.some(function (p) {
             return String(p.Pallet_QR || '').trim().toUpperCase() === v ||
               String(p.Location_ID || '').trim().toUpperCase() === v;
           });
-          if (hit) lookupCode(v);
+          if (hit) lookupCode(clean);
         }, 180);
       });
+
+      // Global Hardware Scanner Listener (USB / Wireless 2.4GHz / Bluetooth HID) สำหรับ mobile_live.html
+      (function initMobGlobalHardwareScanner() {
+        let buf = '';
+        let lastAt = 0;
+        let resetTimer = null;
+        const IGNORED_KEYS = {
+          Shift: true, Control: true, Alt: true, Meta: true,
+          CapsLock: true, NumLock: true, ScrollLock: true, Dead: true, Process: true
+        };
+        document.addEventListener('keydown', function (e) {
+          if (isMobEditableEl(e.target)) {
+            buf = '';
+            return;
+          }
+          if (e.ctrlKey || e.altKey || e.metaKey) return;
+          if (IGNORED_KEYS[e.key]) return;
+          const now = Date.now();
+          if (e.key === 'Enter') {
+            if (buf.length >= 4 && (now - lastAt) < 120) {
+              e.preventDefault();
+              e.stopPropagation();
+              const captured = buf;
+              buf = '';
+              clearTimeout(resetTimer);
+              lookupCode(captured);
+              setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
+              return;
+            }
+            buf = '';
+            return;
+          }
+          if (e.key && e.key.length === 1) {
+            if (buf.length > 0 && (now - lastAt) >= 50) {
+              buf = '';
+            }
+            buf += e.key;
+            lastAt = now;
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(function () { buf = ''; }, 150);
+          } else {
+            buf = '';
+          }
+        }, true);
+      })();
       document.getElementById('btn-m-cancel').addEventListener('click', function () {
         document.getElementById('confirm-card').style.display = 'none';
         currentMatch = null;
@@ -2360,6 +2550,7 @@
         } else {
           setStatus('โหมดสแกนหยิบพาเลท / แยกตะกร้าพร้อมใช้งาน', 'ok');
         }
+        setTimeout(function () { focusMobManualScanIfDesktop(false); }, 80);
       }
       document.getElementById('tab-mode-pick').addEventListener('click', function () { setMobScanMode('pick', false); });
       document.getElementById('tab-mode-receive').addEventListener('click', function () { setMobScanMode('receive', false); });
