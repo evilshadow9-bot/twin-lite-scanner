@@ -623,6 +623,26 @@
       padding: 6px 8px;
       font-size: 12px;
     }
+    .recent-rcv-list {
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 6px;
+    }
+    .recent-rcv-item {
+      padding: 6px 8px;
+      margin-bottom: 5px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .recent-rcv-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
@@ -658,9 +678,25 @@
     </div>
     <div class="status" id="status-msg">กำลังเชื่อมต่อข้อมูลคลัง...</div>
     <div class="cache-sync-bar" id="cache-sync-bar">
-      <span id="cache-sync-meta">แคช: กำลังโหลด...</span>
-      <button class="btn btn-sm btn-slate" id="btn-sync-cache" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;">🔄 ซิงค์</button>
+      <span id="cache-sync-meta" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">แคช: กำลังโหลด...</span>
+      <div style="display:flex;gap:4px;flex:0 0 auto;">
+        <button class="btn btn-sm btn-slate" id="btn-toggle-recent-rcv" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;" title="ดูประวัติยิงรับเข้า 20 รายการล่าสุดวันนี้">📜 ล่าสุด</button>
+        <button class="btn btn-sm btn-slate" id="btn-sync-cache" type="button" style="min-height:26px;padding:2px 8px;font-size:11px;white-space:nowrap;">🔄 ซิงค์</button>
+      </div>
     </div>
+  </div>
+
+  <!-- Compact Recent Receive History Card (20 รายการล่าสุดวันนี้ สำหรับ BT-A500 320x480) -->
+  <div class="card" id="recent-receive-card" style="display:none;border:2px solid #38bdf8;">
+    <div class="head-row">
+      <div style="font-size:13.5px;font-weight:800;color:#7dd3fc;">📜 ยิงรับเข้าล่าสุดวันนี้ (20 รายการ)</div>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-sm btn-slate" id="btn-recent-rcv-reload" type="button" style="min-height:28px;padding:2px 8px;font-size:11px;">🔄</button>
+        <button class="btn btn-sm btn-slate" id="btn-recent-rcv-close" type="button" style="min-height:28px;padding:2px 8px;font-size:11px;">✕</button>
+      </div>
+    </div>
+    <div id="recent-rcv-summary" style="font-size:11.5px;color:#94a3b8;margin-top:4px;">กำลังโหลด...</div>
+    <div class="recent-rcv-list" id="recent-rcv-list"></div>
   </div>
 
   <div class="card" id="scanner-main-card">
@@ -3735,6 +3771,87 @@
         } finally {
           btn.disabled = false;
         }
+      });
+
+      /* ===== 📜 ประวัติการยิงรับเข้าล่าสุดวันนี้ (20 รายการ สำหรับ BT-A500 320x480) ===== */
+      let recentRcvLoading = false;
+      function getMobTodayYmd() {
+        const d = new Date();
+        const pad = function (n) { return n < 10 ? ('0' + n) : String(n); };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+      async function loadMobRecentReceiveHistory() {
+        if (recentRcvLoading) return;
+        recentRcvLoading = true;
+        const listEl = document.getElementById('recent-rcv-list');
+        const sumEl = document.getElementById('recent-rcv-summary');
+        const reloadBtn = document.getElementById('btn-recent-rcv-reload');
+        if (reloadBtn) reloadBtn.disabled = true;
+        if (sumEl) sumEl.textContent = 'กำลังดึงประวัติการยิงรับเข้าวันนี้...';
+        if (listEl) listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:10px;font-size:12px;">กำลังโหลด...</div>';
+        try {
+          const todayStr = getMobTodayYmd();
+          const res = await postGas('getReceiveHistory', {
+            data: { dateFrom: todayStr, dateTo: todayStr, limit: 20 }
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'โหลดประวัติไม่สำเร็จ');
+          const sum = res.summary || (res.data && res.data.summary) || {};
+          const items = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
+          if (sumEl) {
+            sumEl.innerHTML = 'วันนี้: <b style="color:#4ade80;">' + (Number(sum.todayTransactions) || 0) + '</b> ครั้ง · ' +
+              '<b style="color:#38bdf8;">' + (Number(sum.totalCartons) || 0) + '</b> ลัง · ' +
+              '<b style="color:#fbbf24;">' + (Number(sum.totalPieces) || 0).toLocaleString('th-TH') + '</b> ชิ้น';
+          }
+          if (!listEl) return;
+          if (items.length === 0) {
+            listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">ยังไม่มีประวัติการยิงรับเข้าในวันนี้</div>';
+          } else {
+            listEl.innerHTML = items.map(function (it) {
+              const timePart = String(it.Received_At || '').length >= 19 ? String(it.Received_At).slice(11, 19) : String(it.Received_At || '-');
+              const locTxt = it.Location_ID ? (esc(it.Location_ID) + ' P' + esc(it.Slot || '1')) : 'รอจัดเก็บ';
+              const qtyTxt = (Number(it.Total_Qty) || 0).toLocaleString('th-TH') + ' ชิ้น' +
+                (Number(it.Carton_Count) > 0 ? (' (' + it.Carton_Count + ' ลัง)') : '');
+              return '<div class="recent-rcv-item">' +
+                '<div class="recent-rcv-top">' +
+                  '<span style="font-weight:800;color:#7dd3fc;">' + esc(it.Pallet_QR || '-') + '</span>' +
+                  '<span style="color:#94a3b8;font-size:10.5px;">' + esc(timePart) + '</span>' +
+                '</div>' +
+                '<div style="color:#e2e8f0;margin-top:2px;">' +
+                  '<b>' + esc(it.SKU || '-') + '</b> · <span style="color:#4ade80;font-weight:700;">' + qtyTxt + '</span>' +
+                '</div>' +
+                '<div style="color:#94a3b8;font-size:10.5px;margin-top:2px;">' +
+                  '📍 ' + locTxt + ' · 👤 ' + esc(it.Operator_Name || '-') +
+                  (it.Scan_Mode ? (' · ' + esc(it.Scan_Mode)) : '') +
+                '</div>' +
+              '</div>';
+            }).join('');
+          }
+        } catch (e) {
+          if (sumEl) sumEl.textContent = 'โหลดประวัติไม่สำเร็จ: ' + e.message;
+          if (listEl) listEl.innerHTML = '';
+        } finally {
+          recentRcvLoading = false;
+          if (reloadBtn) reloadBtn.disabled = false;
+        }
+      }
+
+      document.getElementById('btn-toggle-recent-rcv').addEventListener('click', function () {
+        const card = document.getElementById('recent-receive-card');
+        if (!card) return;
+        const willShow = card.style.display === 'none';
+        card.style.display = willShow ? 'block' : 'none';
+        if (willShow) {
+          loadMobRecentReceiveHistory();
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
+        }
+      });
+      document.getElementById('btn-recent-rcv-reload').addEventListener('click', loadMobRecentReceiveHistory);
+      document.getElementById('btn-recent-rcv-close').addEventListener('click', function () {
+        const card = document.getElementById('recent-receive-card');
+        if (card) card.style.display = 'none';
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
       });
 
       document.getElementById('btn-sync-cache').addEventListener('click', function () {
