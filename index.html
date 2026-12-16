@@ -869,7 +869,7 @@
             if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกไม่สำเร็จ');
             mobKbfAutoCount++;
             const newQr = (res.data && res.data.palletQr) ? res.data.palletQr : ('PLT-' + cid);
-            cachedPallets.push({
+            const savedPal = (res.data && res.data.pallet) ? res.data.pallet : {
               Pallet_QR: newQr,
               Location_ID: '',
               Slot: '',
@@ -887,7 +887,8 @@
               Packing_Range: autoRange,
               Leader: parsed.leader || '',
               Container_IDs: cid
-            });
+            };
+            applyMobPalletDelta(savedPal, '');
             const pill = document.getElementById('m-kbf-count-pill');
             if (pill) pill.textContent = 'บันทึกแล้ว ' + mobKbfAutoCount + ' พาเลท';
             beep(1240, 140);
@@ -896,7 +897,7 @@
               ' · ' + skuAuto + ' (' + autoQty + ' ชิ้น) — สแกนลังถัดไปได้เลย',
               'ok'
             );
-            connectWaves(true);
+            connectWaves(false);
           } catch (e) {
             beep(240, 220);
             setStatus('บันทึกอัตโนมัติไม่สำเร็จ: ' + (e && e.message ? e.message : String(e)), 'err');
@@ -1096,10 +1097,39 @@
       }
 
       const LS_MOB_CACHE_KEY = 'TWINLITE_MOBILE_CACHE_V1';
+      let cachedWaves = [];
+      let mobConnectInFlight = false;
+      let mobConnectPending = false;
+      let mobConnectPendingForce = false;
+
+      function persistMobLocalCache() {
+        try {
+          localStorage.setItem(LS_MOB_CACHE_KEY, JSON.stringify({
+            pallets: cachedPallets,
+            locations: cachedLocations,
+            waves: cachedWaves
+          }));
+        } catch (e) {}
+      }
+
+      function applyMobPalletDelta(palletObj, removeQr) {
+        const rmKeys = {};
+        if (removeQr) rmKeys[String(removeQr).trim().toUpperCase()] = true;
+        if (palletObj && palletObj.Pallet_QR) rmKeys[String(palletObj.Pallet_QR).trim().toUpperCase()] = true;
+        cachedPallets = cachedPallets.filter(function (p) {
+          return !rmKeys[String(p.Pallet_QR || '').trim().toUpperCase()];
+        });
+        if (palletObj && (Number(palletObj.Qty_OnHand) || 0) > 0) {
+          cachedPallets.push(palletObj);
+        }
+        persistMobLocalCache();
+        refreshMobPutawayPalletOptions();
+      }
 
       function applyMobileBootstrap(data, fromLocal) {
         cachedPallets = data.pallets || [];
         cachedLocations = data.locations || [];
+        cachedWaves = data.waves || [];
         const locOptions = cachedLocations.map(function (l) {
           return '<option value="' + esc(l.Location_ID) + '">' + esc(l.Location_ID) + '</option>';
         }).join('') || '<option value="A01-B01-L1">A01-B01-L1</option>';
@@ -1110,7 +1140,7 @@
           if (prevPa && cachedLocations.some(function (l) { return l.Location_ID === prevPa; })) paLocSel.value = prevPa;
         }
         refreshMobPutawayPalletOptions();
-        const allWaves = data.waves || [];
+        const allWaves = cachedWaves;
         const activeWaves = allWaves.filter(function (w) { return w.Status === 'ACTIVE'; });
         const list = activeWaves.length > 0 ? activeWaves : allWaves.slice(-5).reverse();
         const prevWave = waveSel.value;
@@ -1119,18 +1149,18 @@
         }).join('') || '<option value="">ไม่พบรอบหยิบที่เปิดอยู่</option>';
         if (prevWave && list.some(function (w) { return w.Wave_ID === prevWave; })) waveSel.value = prevWave;
         if (!fromLocal) {
-          try {
-            localStorage.setItem(LS_MOB_CACHE_KEY, JSON.stringify({
-              pallets: cachedPallets,
-              locations: cachedLocations,
-              waves: allWaves
-            }));
-          } catch (e) {}
+          persistMobLocalCache();
         }
         return activeWaves.length;
       }
 
       async function connectWaves(forceRefresh) {
+        if (mobConnectInFlight) {
+          mobConnectPending = true;
+          if (forceRefresh) mobConnectPendingForce = true;
+          return;
+        }
+        mobConnectInFlight = true;
         const t0 = Date.now();
         try {
           if (!forceRefresh && cachedPallets.length === 0) {
@@ -1165,6 +1195,14 @@
           );
         } catch (e) {
           setStatus('เชื่อมต่อไม่สำเร็จ: ' + e.message, 'err');
+        } finally {
+          mobConnectInFlight = false;
+          if (mobConnectPending) {
+            const nf = mobConnectPendingForce;
+            mobConnectPending = false;
+            mobConnectPendingForce = false;
+            connectWaves(nf);
+          }
         }
       }
 
@@ -1807,6 +1845,10 @@
           if (!res || !res.ok) throw new Error((res && res.error) || 'ระบุพิกัดไม่สำเร็จ');
           beep(1240, 160);
           const doneQr = selectedPutawayPallet.Pallet_QR;
+          const updatedPal = (res.data && res.data.pallet)
+            ? res.data.pallet
+            : Object.assign({}, selectedPutawayPallet, { Location_ID: locId, Slot: slot });
+          applyMobPalletDelta(updatedPal, '');
           clearPutawayLockedFields();
           const manualInp = document.getElementById('m-manual-code');
           if (manualInp) manualInp.value = '';
@@ -1814,16 +1856,16 @@
             try {
               window.opener.postMessage({
                 type: 'TWIN_PUTAWAY_SAVED',
-                data: { palletQr: doneQr, locationId: locId, slot: slot }
+                data: { palletQr: doneQr, locationId: locId, slot: slot, pallet: updatedPal }
               }, '*');
             } catch (e) {}
           }
-          await connectWaves(true);
           if (scanMode !== 'putaway') {
             document.getElementById('putaway-card').style.display = 'none';
             renderInstantPalletCard(doneQr);
           }
           setStatus('จัดเก็บพาเลท ' + doneQr + ' เข้าพิกัด ' + locId + ' (P' + slot + ') เรียบร้อย! สแกนพาเลทถัดไปได้เลย', 'ok');
+          connectWaves(false);
         } catch (e) {
           beep(240, 220);
           setStatus('ระบุพิกัดไม่สำเร็จ: ' + e.message, 'err');
@@ -2028,11 +2070,14 @@
             }
           });
           if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกพาเลทไม่สำเร็จ');
-          beep(1240, 160);
-          document.getElementById('btn-m-kbf-clear').click();
-          await connectWaves(true);
+          beep(1240, 140);
           const savedQr = (res.data && res.data.palletQr) ? res.data.palletQr : '';
+          if (res.data && res.data.pallet) {
+            applyMobPalletDelta(res.data.pallet, '');
+          }
+          document.getElementById('btn-m-kbf-clear').click();
           setStatus('รับเข้าพาเลท ' + savedQr + ' แล้ว (รอจัดเก็บ — สแกน QR นี้เพื่อระบุพิกัดทีหลังได้)', 'ok');
+          connectWaves(false);
         } catch (e) {
           beep(240, 220);
           setStatus('บันทึกไม่สำเร็จ: ' + e.message, 'err');
