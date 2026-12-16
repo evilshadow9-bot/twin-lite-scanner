@@ -246,16 +246,247 @@
       font-size: 12px;
       padding: 0 2px;
     }
+    .head-actions {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .btn-bta500-active {
+      background: #0284c7 !important;
+      border-color: #38bdf8 !important;
+      color: #fff !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+    .btn-kb-toggle {
+      flex: 0 0 42px;
+      min-width: 42px;
+      min-height: 42px;
+      padding: 0;
+      font-size: 17px;
+      border-radius: 10px;
+    }
+    .btn-kb-toggle.kb-open {
+      background: #f59e0b;
+      border-color: #fbbf24;
+      color: #0f172a;
+    }
+    .cam-toggle-btn {
+      width: 100%;
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+      margin-top: 8px;
+      display: none;
+    }
+    body.bt-a500-mode .cam-toggle-btn {
+      display: inline-flex;
+    }
+    body.bt-a500-mode #cam-tools-body {
+      display: none;
+      margin-top: 8px;
+    }
+    body.bt-a500-mode #cam-tools-body.cam-expanded {
+      display: block;
+    }
+    body.bt-a500-mode {
+      padding: 6px;
+    }
+    body.bt-a500-mode .card {
+      padding: 8px;
+      margin-bottom: 6px;
+      border-radius: 10px;
+    }
+    body.bt-a500-mode .head-row {
+      flex-wrap: wrap;
+      gap: 4px 6px;
+    }
+    body.bt-a500-mode h1 {
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    body.bt-a500-mode .sub {
+      font-size: 10.5px;
+      line-height: 1.3;
+    }
+    body.bt-a500-mode #mob-header-sub {
+      display: none;
+    }
+    body.bt-a500-mode label.lbl {
+      font-size: 11px;
+      margin-top: 5px;
+    }
+    body.bt-a500-mode input,
+    body.bt-a500-mode select {
+      padding: 8px 9px;
+      font-size: 13.5px;
+      border-radius: 8px;
+      margin-top: 3px;
+    }
+    body.bt-a500-mode .btn-row {
+      gap: 5px;
+      margin-top: 6px;
+    }
+    body.bt-a500-mode .btn {
+      min-height: 44px;
+      min-width: 64px;
+      padding: 8px 9px;
+      font-size: 13px;
+      border-radius: 9px;
+    }
+    body.bt-a500-mode .btn-xl {
+      min-height: 48px;
+      font-size: 14.5px;
+    }
+    body.bt-a500-mode .btn-sm {
+      min-height: 32px;
+      min-width: auto;
+      padding: 4px 7px;
+      font-size: 11px;
+      border-radius: 7px;
+    }
+    body.bt-a500-mode .btn-kb-toggle {
+      flex: 0 0 42px;
+      min-width: 42px;
+      min-height: 42px;
+      padding: 0;
+      font-size: 16px;
+    }
+    body.bt-a500-mode .mode-tabs {
+      gap: 4px;
+      margin-top: 6px;
+    }
+    body.bt-a500-mode .mode-tab {
+      min-height: 36px;
+      font-size: 11px;
+      padding: 4px 3px;
+      border-radius: 8px;
+    }
+    body.bt-a500-mode .status {
+      font-size: 11.5px;
+      margin-top: 5px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      line-height: 1.35;
+    }
+    body.bt-a500-mode .info-card {
+      padding: 8px;
+      margin-top: 6px;
+      border-radius: 9px;
+    }
+    body.bt-a500-mode .qty-big {
+      font-size: 18px;
+    }
+    body.bt-a500-mode .info-meta {
+      font-size: 11.5px;
+      margin-top: 6px;
+      padding-top: 6px;
+      line-height: 1.45;
+    }
+    body.bt-a500-mode .basket-banner {
+      padding: 7px 10px;
+      font-size: 15px;
+      margin-bottom: 6px;
+      border-radius: 8px;
+    }
+    body.bt-a500-mode #m-manual-code {
+      border-width: 2px;
+      border-color: #22d3ee;
+      font-weight: 700;
+    }
+    @media (max-width: 380px) {
+      body {
+        padding: 6px;
+      }
+      .card {
+        padding: 8px;
+        margin-bottom: 6px;
+        border-radius: 10px;
+      }
+      .head-row {
+        flex-wrap: wrap;
+        gap: 4px 6px;
+      }
+      h1 {
+        font-size: 14px;
+        line-height: 1.25;
+      }
+      .sub {
+        font-size: 10.5px;
+        line-height: 1.35;
+      }
+      label.lbl {
+        font-size: 11px;
+        margin-top: 5px;
+      }
+      input, select {
+        padding: 8px 9px;
+        font-size: 13px;
+        border-radius: 8px;
+        margin-top: 3px;
+      }
+      .btn-row {
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .btn {
+        min-height: 44px;
+        min-width: 64px;
+        padding: 8px 9px;
+        font-size: 13px;
+        border-radius: 9px;
+      }
+      .btn-xl {
+        min-height: 48px;
+        font-size: 14.5px;
+      }
+      .btn-sm {
+        min-height: 32px;
+        min-width: auto;
+        padding: 4px 7px;
+        font-size: 11px;
+        border-radius: 7px;
+      }
+      .mode-tabs {
+        gap: 4px;
+        margin-top: 6px;
+      }
+      .mode-tab {
+        min-height: 36px;
+        font-size: 11px;
+        padding: 4px 3px;
+      }
+      .status {
+        font-size: 11.5px;
+        margin-top: 5px;
+        padding: 6px 8px;
+      }
+      .info-card {
+        padding: 8px;
+        margin-top: 6px;
+      }
+      .qty-big {
+        font-size: 18px;
+      }
+      .basket-banner {
+        padding: 7px 10px;
+        font-size: 15px;
+        margin-bottom: 6px;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="head-row">
-      <div>
+      <div style="min-width:0;flex:1;">
         <h1 id="mob-header-title">Twin Lite — Scanner QR</h1>
         <div class="sub" id="mob-header-sub">สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)</div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;">
+      <div class="head-actions">
+        <button class="btn btn-sm btn-slate" id="btn-toggle-bta500" type="button" title="สลับโหมดเครื่องสแกน KEYENCE BT-A500 (จอ 3.5 นิ้ว)" style="white-space:nowrap;">🔫 โหมดเครื่องสแกน BT-A500</button>
         <button class="btn btn-sm btn-slate" id="btn-switch-mode" type="button" title="สลับโหมด" style="white-space:nowrap;">รับเข้า KBF</button>
         <button class="btn btn-sm btn-slate" id="btn-connect" type="button" title="รีเฟรชข้อมูล">รีเฟรช</button>
         <button class="btn btn-sm btn-slate" id="btn-toggle-cfg" type="button" title="ตั้งค่าลิงก์ /exec" style="display:none;">ตั้งค่า</button>
@@ -280,57 +511,12 @@
     <div class="status" id="status-msg">กำลังเชื่อมต่อข้อมูลคลัง...</div>
   </div>
 
-  <div class="card">
-    <!-- Native Camera Capture (100% works on Android/iOS even inside GAS iframe) -->
-    <div class="btn-row" style="margin-top:0;">
-      <label class="btn btn-warning btn-xl" style="cursor:pointer;">
-        แตะเปิดกล้องถ่าย QR (ใช้ได้ทุกเครื่อง)
-        <input type="file" id="m-qr-photo" accept="image/*" capture="environment" style="display:none;">
-      </label>
-    </div>
-
-    <!-- Native Live Video Camera Controls (Works on GitHub Pages / standalone HTTPS) -->
-    <div class="btn-row">
-      <button class="btn btn-primary" id="btn-start-cam" type="button">เปิดกล้องวิดีโอสด (สแกน QR / บาร์โค้ด)</button>
-      <button class="btn btn-slate" id="btn-switch-cam" type="button" style="display:none;flex:0 0 auto;min-width:105px;">สลับกล้อง</button>
-      <button class="btn btn-danger" id="btn-stop-cam" type="button" style="display:none;flex:0 0 auto;min-width:90px;">หยุด</button>
-      <label class="btn btn-slate" style="cursor:pointer;flex:0 0 auto;min-width:110px;">
-        เลือกรูป
-        <input type="file" id="m-qr-gallery" accept="image/*" style="display:none;">
-      </label>
-    </div>
-
-    <div id="gas-cam-hint" class="hint-box" style="display:none;">
-      คุณเปิดหน้านี้ผ่าน <b>script.google.com</b> ซึ่ง Google ปิดสิทธิ์กล้องวิดีโอสดใน iframe — กรุณาใช้ปุ่มสีเหลือง <b>แตะเปิดกล้องถ่าย QR</b> ด้านบนได้เลย หรือนำไฟล์ <code>mobile_live.html</code> ขึ้น <b>GitHub Pages</b> เพื่อส่องวิดีโอสดไม่ต้องกดชัตเตอร์
-    </div>
-
-    <div id="cam-perm-hint" class="hint-box" style="display:none;border-color:#f87171;background:rgba(127,29,29,0.35);color:#fecaca;">
-      <div id="cam-perm-hint-text" style="font-weight:700;margin-bottom:6px;">เบราว์เซอร์ไม่อนุญาตสิทธิ์กล้องวิดีโอสด (Permission denied)</div>
-      <div style="font-size:11.5px;color:#fde68a;line-height:1.5;">
-        • หากเปิดจาก <b>LINE / แอปแชท</b> ให้แตะปุ่ม <b>เปิดใน Chrome</b> ด้านล่าง (หรือแตะ <b>⋮</b> มุมขวาล่าง → <b>เปิดในเบราว์เซอร์เริ่มต้น</b>)<br>
-        • หากเปิดใน <b>Chrome</b> อยู่แล้ว ให้แตะไอคอนตั้งค่าข้างช่อง URL → <b>สิทธิ์ (Permissions) → กล้อง → อนุญาต</b> แล้วรีเฟรชหน้า<br>
-        • หรือใช้ปุ่มสีเหลือง <b>แตะเปิดกล้องถ่าย QR</b> ด้านบนได้เลยทันที
-      </div>
-      <div class="btn-row" style="margin-top:8px;">
-        <a class="btn btn-primary btn-sm" id="btn-open-chrome" href="#" style="flex:1;min-height:38px;display:none;">เปิดใน Chrome (เพื่อใช้กล้องสด)</a>
-        <label class="btn btn-warning btn-sm" style="flex:1;min-height:38px;cursor:pointer;">
-          ถ่ายรูป QR แทนทันที
-          <input type="file" id="m-qr-photo-fallback" accept="image/*" capture="environment" style="display:none;">
-        </label>
-      </div>
-    </div>
-
-    <!-- Live Video Viewport -->
-    <div id="reader-wrap">
-      <video id="cam-video" autoplay playsinline muted></video>
-      <div class="scan-reticle"><div class="scan-box-frame"></div></div>
-    </div>
-    <canvas id="scan-canvas" style="display:none;"></canvas>
-
-    <!-- Instant Scanner / Manual Input -->
-    <div class="btn-row" style="margin-top:10px;">
-      <input id="m-manual-code" placeholder="ยิงสแกน / วาง PLT-... หรือ JSON ลังผลิต KBF" autocomplete="off" style="margin-top:0;flex:2;border-color:#38bdf8;">
-      <button class="btn btn-primary" id="btn-m-manual" type="button" style="flex:0 0 auto;min-width:74px;min-height:42px;">ค้นหา</button>
+  <div class="card" id="scanner-main-card">
+    <!-- Instant Scanner / Hardware Trigger Input (Pinned at top for 320x480 BT-A500) -->
+    <div class="btn-row" id="scan-input-bar" style="margin-top:0;flex-wrap:nowrap;align-items:stretch;">
+      <input id="m-manual-code" placeholder="ยิงสแกน / วาง PLT-... หรือ JSON ลังผลิต KBF" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-top:0;flex:1;min-width:0;border-color:#38bdf8;">
+      <button class="btn btn-slate btn-kb-toggle" id="btn-toggle-softkb" type="button" title="เปิด/ปิดแป้นพิมพ์บนจอชั่วคราว">⌨️</button>
+      <button class="btn btn-primary" id="btn-m-manual" type="button" style="flex:0 0 auto;min-width:64px;min-height:42px;padding:6px 10px;">ค้นหา</button>
     </div>
 
     <div class="btn-row" style="margin-top:8px;">
@@ -338,6 +524,58 @@
     </div>
 
     <div id="m-pallet-result"></div>
+
+    <!-- Collapsible Camera Controls (Collapsed by default in BT-A500 mode) -->
+    <div id="cam-tools-wrap">
+      <button class="btn btn-slate cam-toggle-btn" id="btn-toggle-cam-tools" type="button">📷 ใช้กล้องแทนหัวอ่าน</button>
+      <div id="cam-tools-body">
+        <!-- Native Camera Capture (100% works on Android/iOS even inside GAS iframe) -->
+        <div class="btn-row" style="margin-top:8px;">
+          <label class="btn btn-warning btn-xl" style="cursor:pointer;">
+            แตะเปิดกล้องถ่าย QR (ใช้ได้ทุกเครื่อง)
+            <input type="file" id="m-qr-photo" accept="image/*" capture="environment" style="display:none;">
+          </label>
+        </div>
+
+        <!-- Native Live Video Camera Controls (Works on GitHub Pages / standalone HTTPS) -->
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-start-cam" type="button">เปิดกล้องวิดีโอสด (สแกน QR / บาร์โค้ด)</button>
+          <button class="btn btn-slate" id="btn-switch-cam" type="button" style="display:none;flex:0 0 auto;min-width:105px;">สลับกล้อง</button>
+          <button class="btn btn-danger" id="btn-stop-cam" type="button" style="display:none;flex:0 0 auto;min-width:90px;">หยุด</button>
+          <label class="btn btn-slate" style="cursor:pointer;flex:0 0 auto;min-width:110px;">
+            เลือกรูป
+            <input type="file" id="m-qr-gallery" accept="image/*" style="display:none;">
+          </label>
+        </div>
+
+        <div id="gas-cam-hint" class="hint-box" style="display:none;">
+          คุณเปิดหน้านี้ผ่าน <b>script.google.com</b> ซึ่ง Google ปิดสิทธิ์กล้องวิดีโอสดใน iframe — กรุณาใช้ปุ่มสีเหลือง <b>แตะเปิดกล้องถ่าย QR</b> ด้านบนได้เลย หรือนำไฟล์ <code>mobile_live.html</code> ขึ้น <b>GitHub Pages</b> เพื่อส่องวิดีโอสดไม่ต้องกดชัตเตอร์
+        </div>
+
+        <div id="cam-perm-hint" class="hint-box" style="display:none;border-color:#f87171;background:rgba(127,29,29,0.35);color:#fecaca;">
+          <div id="cam-perm-hint-text" style="font-weight:700;margin-bottom:6px;">เบราว์เซอร์ไม่อนุญาตสิทธิ์กล้องวิดีโอสด (Permission denied)</div>
+          <div style="font-size:11.5px;color:#fde68a;line-height:1.5;">
+            • หากเปิดจาก <b>LINE / แอปแชท</b> ให้แตะปุ่ม <b>เปิดใน Chrome</b> ด้านล่าง (หรือแตะ <b>⋮</b> มุมขวาล่าง → <b>เปิดในเบราว์เซอร์เริ่มต้น</b>)<br>
+            • หากเปิดใน <b>Chrome</b> อยู่แล้ว ให้แตะไอคอนตั้งค่าข้างช่อง URL → <b>สิทธิ์ (Permissions) → กล้อง → อนุญาต</b> แล้วรีเฟรชหน้า<br>
+            • หรือใช้ปุ่มสีเหลือง <b>แตะเปิดกล้องถ่าย QR</b> ด้านบนได้เลยทันที
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <a class="btn btn-primary btn-sm" id="btn-open-chrome" href="#" style="flex:1;min-height:38px;display:none;">เปิดใน Chrome (เพื่อใช้กล้องสด)</a>
+            <label class="btn btn-warning btn-sm" style="flex:1;min-height:38px;cursor:pointer;">
+              ถ่ายรูป QR แทนทันที
+              <input type="file" id="m-qr-photo-fallback" accept="image/*" capture="environment" style="display:none;">
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Video Viewport -->
+        <div id="reader-wrap">
+          <video id="cam-video" autoplay playsinline muted></video>
+          <div class="scan-reticle"><div class="scan-box-frame"></div></div>
+        </div>
+        <canvas id="scan-canvas" style="display:none;"></canvas>
+      </div>
+    </div>
   </div>
 
   <!-- KBF Carton Receiving Mode Card -->
@@ -1453,7 +1691,11 @@
         lastLookupAt = now;
         clearTimeout(autoTypeTimer);
         const inp = document.getElementById('m-manual-code');
-        if (inp) inp.value = clean;
+        // เคลียร์ช่องสแกนอัตโนมัติทันทีหลังรับรหัส เพื่อรองรับการยิงรัวต่อเนื่องด้วยปุ่ม SCAN โดยไม่ต่อสตริงซ้อนกัน
+        if (inp) inp.value = '';
+        if (btA500Mode && softKbEnabled) {
+          applySoftKbState(false, false);
+        }
 
         if (scanMode === 'putaway') {
           let matchedPa = findExistingPalletForPutaway(clean);
@@ -1465,7 +1707,6 @@
           if (matchedPa) {
             beep(1020, 100);
             populatePutawayLockedFields(matchedPa);
-            if (inp) inp.value = matchedPa.Pallet_QR;
             const paCard = document.getElementById('putaway-card');
             if (paCard) {
               paCard.style.display = 'block';
@@ -1481,6 +1722,7 @@
             beep(260, 200);
             clearPutawayLockedFields();
             setStatus('ไม่พบพาเลทที่รับเข้าแล้วสำหรับรหัสนี้ — กรุณารับเข้าในโหมด "รับเข้ารอจัดเก็บ" ก่อนจัดเก็บเข้าพิกัด', 'err');
+            setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
           }
           return;
         }
@@ -1488,6 +1730,7 @@
         if (scanMode === 'receive') {
           handleMobKbfScan(clean);
           if (inp) inp.value = '';
+          setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
           return;
         }
 
@@ -1507,12 +1750,14 @@
           currentMatch = null;
           beep(640, 120);
           setStatus('QR นี้เป็นลังผลิต KBF ที่ยังไม่ได้รับเข้าคลัง — แตะปุ่มสีฟ้าด้านล่างเพื่อไปโหมดรับเข้าลัง KBF', 'ok');
+          setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
           return;
         }
 
         const waveId = waveSel.value;
         if (!waveId) {
           setStatus(matchedPallet ? ('แสดงข้อมูล ' + clean + ' แล้ว (ยังไม่ได้เลือกรอบหยิบ)') : ('ไม่พบข้อมูลสำหรับ ' + clean), matchedPallet ? 'ok' : 'err');
+          setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
           return;
         }
 
@@ -1527,7 +1772,12 @@
             document.getElementById('m-info').textContent = 'ออเดอร์: ' + m.orderId + ' | ' + m.sku + ' — ' + m.productName + ' (พิกัด ' + m.locationId + ' · ' + m.palletQr + ')';
             document.getElementById('m-qty').value = m.suggestedQty || m.qtyRemaining;
             document.getElementById('confirm-card').style.display = 'block';
-            setStatus('พบรายการค้างหยิบ! แตะยืนยันใส่ตะกร้า #' + m.basketNo + ' ได้เลย', 'ok');
+            setStatus(
+              btA500Mode
+                ? ('พบรายการค้างหยิบ! กดปุ่ม ENT หรือแตะยืนยันใส่ตะกร้า #' + m.basketNo + ' ได้เลย')
+                : ('พบรายการค้างหยิบ! แตะยืนยันใส่ตะกร้า #' + m.basketNo + ' ได้เลย'),
+              'ok'
+            );
           } else {
             document.getElementById('confirm-card').style.display = 'none';
             currentMatch = null;
@@ -1540,6 +1790,8 @@
           }
         } catch (err) {
           setStatus('ผิดพลาด: ' + err.message, 'err');
+        } finally {
+          setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
         }
       }
 
@@ -1731,26 +1983,179 @@
       document.getElementById('m-qr-photo').addEventListener('change', scanPhotoFile);
       document.getElementById('m-qr-photo-fallback').addEventListener('change', scanPhotoFile);
       document.getElementById('m-qr-gallery').addEventListener('change', scanPhotoFile);
+      /* ===== KEYENCE BT-A500 / Handheld Compact Mode (320x480) & Soft-KB Control ===== */
+      const LS_BT_A500_KEY = 'twin_bt_a500_mode';
+      let btA500Mode = false;
+      let softKbEnabled = false;
+      let camToolsExpanded = false;
+
       function isMobEditableEl(node) {
         if (!node || node === document.body || node === document.documentElement) return false;
         const tag = String(node.tagName || '').toUpperCase();
         return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!node.isContentEditable;
       }
 
+      function applySoftKbState(open, shouldRefocus) {
+        softKbEnabled = !!open;
+        const manualInp = document.getElementById('m-manual-code');
+        const kbBtn = document.getElementById('btn-toggle-softkb');
+        if (manualInp) {
+          if (btA500Mode && !softKbEnabled) {
+            manualInp.setAttribute('inputmode', 'none');
+          } else {
+            manualInp.setAttribute('inputmode', 'text');
+          }
+        }
+        if (kbBtn) {
+          kbBtn.classList.toggle('kb-open', softKbEnabled);
+          kbBtn.title = softKbEnabled ? 'ปิดแป้นพิมพ์บนจอ (พร้อมยิงปุ่ม SCAN)' : 'เปิดแป้นพิมพ์บนจอชั่วคราว';
+        }
+        if (shouldRefocus && manualInp) {
+          if (!softKbEnabled && btA500Mode) {
+            // บังคับซ่อน Android Soft Keyboard แล้วคืนโฟกัสกลับเข้าช่องสแกนด้วย inputmode="none"
+            try { manualInp.blur(); } catch (e) {}
+            setTimeout(function () {
+              try { manualInp.focus({ preventScroll: true }); } catch (e) { try { manualInp.focus(); } catch (e2) {} }
+            }, 40);
+          } else {
+            try { manualInp.focus({ preventScroll: true }); } catch (e) { try { manualInp.focus(); } catch (e2) {} }
+          }
+        }
+      }
+
+      function setCamToolsExpanded(expanded) {
+        camToolsExpanded = !!expanded;
+        const bodyEl = document.getElementById('cam-tools-body');
+        const toggleBtn = document.getElementById('btn-toggle-cam-tools');
+        if (bodyEl) bodyEl.classList.toggle('cam-expanded', camToolsExpanded);
+        if (toggleBtn) {
+          toggleBtn.textContent = camToolsExpanded ? '📷 ซ่อนปุ่มกล้อง' : '📷 ใช้กล้องแทนหัวอ่าน';
+        }
+      }
+
+      function applyBtA500Mode(enabled, savePref) {
+        btA500Mode = !!enabled;
+        document.body.classList.toggle('bt-a500-mode', btA500Mode);
+        const btn = document.getElementById('btn-toggle-bta500');
+        if (btn) {
+          btn.classList.toggle('btn-bta500-active', btA500Mode);
+          btn.textContent = btA500Mode ? '🔫 โหมด BT-A500: เปิด' : '🔫 โหมดเครื่องสแกน BT-A500';
+        }
+        if (btA500Mode) {
+          stopCamera();
+          setCamToolsExpanded(false);
+          applySoftKbState(false, false);
+        } else {
+          setCamToolsExpanded(true);
+          applySoftKbState(true, false);
+        }
+        if (savePref) {
+          try { localStorage.setItem(LS_BT_A500_KEY, btA500Mode ? '1' : '0'); } catch (e) {}
+        }
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+      }
+
+      function detectInitialBtA500Mode() {
+        const qBt = (params.get('bta500') || params.get('handheld') || '').trim().toLowerCase();
+        if (qBt === '1' || qBt === 'true') return true;
+        if (qBt === '0' || qBt === 'false') return false;
+        try {
+          const saved = localStorage.getItem(LS_BT_A500_KEY);
+          if (saved === '1') return true;
+          if (saved === '0') return false;
+        } catch (e) {}
+        const ua = String(navigator.userAgent || '');
+        if (/BT-A500|KEYENCE/i.test(ua)) return true;
+        if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 380) return true;
+        return false;
+      }
+
+      function triggerActiveConfirmOnEnt() {
+        const confirmCard = document.getElementById('confirm-card');
+        const btnConfirm = document.getElementById('btn-m-confirm');
+        if (confirmCard && confirmCard.style.display !== 'none' && currentMatch && btnConfirm && !btnConfirm.disabled) {
+          btnConfirm.click();
+          return true;
+        }
+        const qbCard = document.getElementById('quick-basket-card');
+        const btnQb = document.getElementById('btn-qb-confirm');
+        if (qbCard && qbCard.style.display !== 'none' && selectedQuickPallet && btnQb && !btnQb.disabled) {
+          btnQb.click();
+          return true;
+        }
+        const icCard = document.getElementById('issue-cartons-card');
+        const btnIc = document.getElementById('btn-ic-confirm');
+        if (icCard && icCard.style.display !== 'none' && selectedIssuePallet && btnIc && !btnIc.disabled) {
+          btnIc.click();
+          return true;
+        }
+        const paCard = document.getElementById('putaway-card');
+        const btnPa = document.getElementById('btn-pa-confirm');
+        const paLoc = document.getElementById('pa-loc');
+        if (scanMode === 'putaway' && paCard && paCard.style.display !== 'none' && btnPa && !btnPa.disabled && paLoc && paLoc.value) {
+          btnPa.click();
+          return true;
+        }
+        return false;
+      }
+
       function focusMobManualScanIfDesktop(force) {
         const manualInp = document.getElementById('m-manual-code');
         if (!manualInp || manualInp.disabled) return;
         const active = document.activeElement;
+        // ไม่แย่งโฟกัสตอนผู้ใช้กำลังกรอกจำนวน/เลือกช่องในกล่องยืนยันหรือฟอร์มอื่น
         if (!force && isMobEditableEl(active) && active !== manualInp) return;
         const isPointerFine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
-        if (force || active === manualInp || isPointerFine) {
+        if (force || btA500Mode || active === manualInp || isPointerFine) {
           try { manualInp.focus({ preventScroll: true }); } catch (e) { try { manualInp.focus(); } catch (e2) {} }
         }
       }
 
+      document.getElementById('btn-toggle-bta500').addEventListener('click', function () {
+        applyBtA500Mode(!btA500Mode, true);
+        showMobMiniToast(btA500Mode ? 'เปิดโหมดเครื่องสแกน BT-A500 (320×480)' : 'สลับกลับโหมดมือถือปกติ');
+      });
+      document.getElementById('btn-toggle-cam-tools').addEventListener('click', function () {
+        setCamToolsExpanded(!camToolsExpanded);
+      });
+      document.getElementById('btn-toggle-softkb').addEventListener('click', function () {
+        const nextOpen = !softKbEnabled;
+        if (!btA500Mode) {
+          const inp = document.getElementById('m-manual-code');
+          if (inp) {
+            inp.setAttribute('inputmode', 'text');
+            inp.focus();
+          }
+          return;
+        }
+        applySoftKbState(nextOpen, true);
+        showMobMiniToast(nextOpen ? 'เปิดแป้นพิมพ์บนจอชั่วคราว' : 'ปิดแป้นพิมพ์บนจอ (พร้อมยิงปุ่ม SCAN)');
+      });
+
+      // รองรับการกดปุ่ม ENT บนแป้นแข็งของ BT-A500 จากช่องกรอกจำนวนในกล่องยืนยัน
+      [
+        { inputId: 'm-qty', btnId: 'btn-m-confirm' },
+        { inputId: 'qb-qty', btnId: 'btn-qb-confirm' },
+        { inputId: 'ic-cartons', btnId: 'btn-ic-confirm' }
+      ].forEach(function (pair) {
+        const elInp = document.getElementById(pair.inputId);
+        if (!elInp) return;
+        elInp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const b = document.getElementById(pair.btnId);
+            if (b && !b.disabled) b.click();
+          }
+        });
+      });
+
       document.getElementById('btn-m-manual').addEventListener('click', function () {
         const inp = document.getElementById('m-manual-code');
         const clean = normalizeScannerInput(inp ? inp.value : '');
+        if (!clean) {
+          triggerActiveConfirmOnEnt();
+          return;
+        }
         if (inp && clean && inp.value.trim() !== clean) inp.value = clean;
         lookupCode(clean);
       });
@@ -1759,6 +2164,11 @@
           e.preventDefault();
           clearTimeout(autoTypeTimer);
           const clean = normalizeScannerInput(e.target.value);
+          if (!clean) {
+            // ช่องสแกนว่างแล้วกดปุ่ม ENT -> ยืนยันหยิบ/ลงตะกร้าในการ์ดที่เปิดอยู่ทันที
+            triggerActiveConfirmOnEnt();
+            return;
+          }
           if (clean && e.target.value.trim() !== clean) e.target.value = clean;
           lookupCode(clean);
         }
@@ -1802,7 +2212,7 @@
         }, 180);
       });
 
-      // Global Hardware Scanner Listener (USB / Wireless 2.4GHz / Bluetooth HID) สำหรับ mobile_live.html
+      // Global Hardware Scanner Listener (USB / Wireless 2.4GHz / Bluetooth HID / KEYENCE BT-A500)
       (function initMobGlobalHardwareScanner() {
         let buf = '';
         let lastAt = 0;
@@ -1831,6 +2241,11 @@
               return;
             }
             buf = '';
+            // กดปุ่ม ENT บนแป้นแข็ง BT-A500 เมื่อการ์ดยืนยันเปิดอยู่
+            if (triggerActiveConfirmOnEnt()) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
             return;
           }
           if (e.key && e.key.length === 1) {
@@ -1846,9 +2261,21 @@
           }
         }, true);
       })();
+
+      // คงโฟกัสไว้ที่ช่องสแกนอัตโนมัติในโหมด BT-A500 เมื่อกลับมาที่หน้าต่าง/แท็บนี้
+      window.addEventListener('focus', function () {
+        if (btA500Mode) setTimeout(function () { focusMobManualScanIfDesktop(false); }, 80);
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (btA500Mode && document.visibilityState === 'visible') {
+          setTimeout(function () { focusMobManualScanIfDesktop(false); }, 80);
+        }
+      });
+
       document.getElementById('btn-m-cancel').addEventListener('click', function () {
         document.getElementById('confirm-card').style.display = 'none';
         currentMatch = null;
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
       });
 
       document.getElementById('btn-m-confirm').addEventListener('click', async function () {
@@ -1901,6 +2328,7 @@
           setStatus('ผิดพลาด: ' + e.message, 'err');
         } finally {
           btn.disabled = false;
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
         }
       });
       
@@ -2219,6 +2647,7 @@
           }
           setStatus('จัดเก็บพาเลท ' + doneQr + ' เข้าพิกัด ' + locId + ' (P' + slot + ') เรียบร้อย! สแกนพาเลทถัดไปได้เลย', 'ok');
           connectWaves(false);
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
         } catch (e) {
           beep(240, 220);
           setStatus('ระบุพิกัดไม่สำเร็จ: ' + e.message, 'err');
@@ -2318,6 +2747,7 @@
             try { window.opener.postMessage({ type: 'TWIN_PICK_SAVED', data: { basketNo: 'เบิกทั้งพาเลท ' + p.Pallet_QR } }, '*'); } catch (e) {}
           }
           connectWaves(false);
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
         } catch (e) {
           beep(240, 220);
           setStatus('เบิกทั้งพาเลทไม่สำเร็จ: ' + e.message, 'err');
@@ -2348,6 +2778,7 @@
       document.getElementById('btn-ic-cancel').addEventListener('click', function () {
         document.getElementById('issue-cartons-card').style.display = 'none';
         selectedIssuePallet = null;
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
       });
       document.getElementById('btn-ic-confirm').addEventListener('click', async function () {
         if (!selectedIssuePallet) return;
@@ -2395,6 +2826,7 @@
           setStatus('เบิกบางลังไม่สำเร็จ: ' + e.message, 'err');
         } finally {
           btn.disabled = false;
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
         }
       });
 
@@ -2445,6 +2877,7 @@
       document.getElementById('btn-qb-cancel').addEventListener('click', function () {
         document.getElementById('quick-basket-card').style.display = 'none';
         selectedQuickPallet = null;
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
       });
 
       document.getElementById('btn-qb-confirm').addEventListener('click', async function () {
@@ -2499,6 +2932,7 @@
           setStatus('ผิดพลาด: ' + e.message, 'err');
         } finally {
           btn.disabled = false;
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
         }
       });
 
@@ -2666,11 +3100,13 @@
         }
       });
 
+      applyBtA500Mode(detectInitialBtA500Mode(), false);
+
       const urlMode = (params.get('mode') || '').trim().toLowerCase();
-      const autoStartReturnCam = !IS_GAS_HOST && (params.get('returnTo') || '').trim().toLowerCase() === 'opener';
+      const autoStartReturnCam = !IS_GAS_HOST && !btA500Mode && (params.get('returnTo') || '').trim().toLowerCase() === 'opener';
       if (urlMode === 'putaway') {
         setMobScanMode('putaway', true);
-        if (!IS_GAS_HOST) {
+        if (!IS_GAS_HOST && !btA500Mode) {
           setTimeout(function () { startCamera('environment'); }, 150);
         }
       } else if (urlMode === 'receive' || urlMode === 'kbf') {
@@ -2695,6 +3131,9 @@
         }
       }
       connectWaves();
+      if (btA500Mode) {
+        setTimeout(function () { focusMobManualScanIfDesktop(true); }, 120);
+      }
     })();
   </script>
 </body>
