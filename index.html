@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Twin Lite — Mobile Scanner QR</title>
-  <link href="https://fonts.googleapis.com/css2?family=Noto&#43;Sans&#43;Thai:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -281,7 +281,7 @@
   </div>
 
   <div class="card">
-    
+    <!-- Native Camera Capture (100% works on Android/iOS even inside GAS iframe) -->
     <div class="btn-row" style="margin-top:0;">
       <label class="btn btn-warning btn-xl" style="cursor:pointer;">
         แตะเปิดกล้องถ่าย QR (ใช้ได้ทุกเครื่อง)
@@ -289,7 +289,7 @@
       </label>
     </div>
 
-    
+    <!-- Native Live Video Camera Controls (Works on GitHub Pages / standalone HTTPS) -->
     <div class="btn-row">
       <button class="btn btn-primary" id="btn-start-cam" type="button">เปิดกล้องวิดีโอสด (สแกน QR / บาร์โค้ด)</button>
       <button class="btn btn-slate" id="btn-switch-cam" type="button" style="display:none;flex:0 0 auto;min-width:105px;">สลับกล้อง</button>
@@ -320,14 +320,14 @@
       </div>
     </div>
 
-    
+    <!-- Live Video Viewport -->
     <div id="reader-wrap">
       <video id="cam-video" autoplay playsinline muted></video>
       <div class="scan-reticle"><div class="scan-box-frame"></div></div>
     </div>
     <canvas id="scan-canvas" style="display:none;"></canvas>
 
-    
+    <!-- Instant Scanner / Manual Input -->
     <div class="btn-row" style="margin-top:10px;">
       <input id="m-manual-code" placeholder="ยิงสแกน / วาง PLT-... หรือ JSON ลังผลิต KBF" autocomplete="off" style="margin-top:0;flex:2;border-color:#38bdf8;">
       <button class="btn btn-primary" id="btn-m-manual" type="button" style="flex:0 0 auto;min-width:74px;min-height:42px;">ค้นหา</button>
@@ -340,7 +340,7 @@
     <div id="m-pallet-result"></div>
   </div>
 
-  
+  <!-- KBF Carton Receiving Mode Card -->
   <div class="card" id="kbf-receive-card" style="display:none;border:2px solid #38bdf8;">
     <div class="head-row">
       <div style="font-size:14px;font-weight:800;color:#7dd3fc;">รับเข้าพาเลทจาก QR ลังผลิต KBF</div>
@@ -357,8 +357,8 @@
         <input id="m-kbf-sku" placeholder="เติมอัตโนมัติจาก QR">
       </div>
       <div style="flex:1;">
-        <label class="lbl" style="margin-top:0;">Pallet QR (เว้นว่างสร้างอัตโนมัติ)</label>
-        <input id="m-kbf-qr" placeholder="PLT-...">
+        <label class="lbl" style="margin-top:0;">Pallet QR (สร้างจาก SO อัตโนมัติ)</label>
+        <input id="m-kbf-qr" placeholder="PLT-SO...">
       </div>
     </div>
     <div class="btn-row" style="margin-top:6px;">
@@ -549,6 +549,26 @@
       <button class="btn btn-slate" id="btn-pa-cancel" type="button" style="flex:0 0 auto;min-width:80px;">ล้าง</button>
     </div>
   </div>
+
+  <!-- Master QR Partial Carton Issue Card (เบิกบางลัง) -->
+  <div class="card" id="issue-cartons-card" style="display:none;border:2px solid #0ea5e9;">
+    <div class="basket-banner" style="background:linear-gradient(135deg,#0284c7,#0369a1);">📦 เบิกบางลัง (Master QR)</div>
+    <div id="ic-info" style="font-size:13.5px;line-height:1.6;margin-bottom:8px;"></div>
+    <label class="lbl" style="margin-top:0;">จำนวนลังที่ต้องการเบิก</label>
+    <div class="btn-row" style="margin-top:4px;align-items:center;">
+      <button class="btn btn-slate" id="btn-ic-dec" type="button" style="flex:0 0 54px;min-width:54px;font-size:18px;">-</button>
+      <input type="number" id="ic-cartons" min="1" value="1" style="flex:1;margin-top:0;font-size:20px;font-weight:800;text-align:center;">
+      <button class="btn btn-slate" id="btn-ic-inc" type="button" style="flex:0 0 54px;min-width:54px;font-size:18px;">+</button>
+      <button class="btn btn-warning" id="btn-ic-all" type="button" style="flex:0 0 auto;min-width:74px;font-size:12.5px;">ทั้งหมด</button>
+    </div>
+    <div id="ic-calc-preview" style="margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(14,165,233,0.14);border:1px solid #38bdf8;color:#bae6fd;font-size:13px;font-weight:700;text-align:center;"></div>
+    <label class="lbl">หมายเหตุ / เลขใบเบิก (ไม่บังคับ)</label>
+    <input id="ic-note" placeholder="เช่น ใบเบิกผลิต / ส่งลูกค้า">
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn btn-primary btn-xl" id="btn-ic-confirm" type="button">ยืนยันเบิกบางลัง</button>
+      <button class="btn btn-slate" id="btn-ic-cancel" type="button" style="flex:0 0 auto;min-width:78px;">ยกเลิก</button>
+    </div>
+  </div>
   
   <script>
     (function () {
@@ -566,7 +586,7 @@
       let lastPendingKbfRaw = '';
       let cachedPallets = [];
       let cachedLocations = [];
-      let scanMode = 'pick'; 
+      let scanMode = 'pick'; // 'pick' | 'receive'
       let mobKbfCartons = [];
       let mobKbfTotalCartons = 0;
       let mediaStream = null;
@@ -791,6 +811,69 @@
       const mobKbfInFlightCids = {};
       let mobKbfAutoCount = 0;
 
+      function isReturnToOpenerMode() {
+        return (params.get('returnTo') || '').trim().toLowerCase() === 'opener' &&
+          !!(window.opener && !window.opener.closed);
+      }
+
+      function returnToOpener(msgType, payload, statusMsg) {
+        if (!isReturnToOpenerMode()) return false;
+        stopCamera();
+        try {
+          window.opener.postMessage(Object.assign({ type: msgType }, payload || {}), '*');
+        } catch (e) {}
+        setStatus(statusMsg || 'สแกนสำเร็จ! กำลังเด้งกลับหน้าเดิม...', 'ok');
+        setTimeout(function () {
+          try { window.close(); } catch (e) {}
+        }, 220);
+        return true;
+      }
+
+      function buildMobNextPalletQrFromSo(saleOrder) {
+        const soClean = String(saleOrder || '').trim().toUpperCase().replace(/[^A-Z0-9-]+/g, '').replace(/^-+|-+$/g, '');
+        if (!soClean) return '';
+        const base = soClean.indexOf('SO') === 0 ? ('PLT-' + soClean) : ('PLT-SO' + soClean);
+        const baseUpper = base.toUpperCase();
+        const usedSet = {};
+        let maxSeq = 0;
+        (cachedPallets || []).forEach(function (p) {
+          const u = String(p.Pallet_QR || '').trim().toUpperCase();
+          if (!u) return;
+          usedSet[u] = true;
+          if (u.indexOf(baseUpper + '-') === 0) {
+            const tail = u.slice(baseUpper.length + 1);
+            if (/^\d+$/.test(tail)) {
+              const n = parseInt(tail, 10);
+              if (n > maxSeq) maxSeq = n;
+            }
+          }
+        });
+        let seq = maxSeq + 1;
+        let candidate = base + '-' + (seq < 10 ? ('0' + seq) : String(seq));
+        while (usedSet[candidate.toUpperCase()]) {
+          seq++;
+          candidate = base + '-' + (seq < 10 ? ('0' + seq) : String(seq));
+        }
+        return candidate;
+      }
+
+      function syncMobKbfQrFromSo() {
+        const qrEl = document.getElementById('m-kbf-qr');
+        const soEl = document.getElementById('m-kbf-so');
+        if (!qrEl || !soEl) return;
+        const curQr = qrEl.value.trim();
+        const isAuto = qrEl.dataset.autoSoQr === '1';
+        if (curQr && !isAuto) return;
+        const nextQr = buildMobNextPalletQrFromSo(soEl.value);
+        if (nextQr) {
+          qrEl.value = nextQr;
+          qrEl.dataset.autoSoQr = '1';
+        } else if (isAuto) {
+          qrEl.value = '';
+          qrEl.dataset.autoSoQr = '';
+        }
+      }
+
       async function handleMobKbfScan(raw) {
         const parsed = parseTwinQrInput(raw);
         if (parsed.type === 'pallet_qr') {
@@ -863,12 +946,14 @@
                 totalCartons: parsed.totalCartons || '',
                 packingRange: autoRange,
                 leader: parsed.leader || '',
-                containerIds: [cid]
+                containerIds: [cid],
+                mergeBySo: true
               }
             });
             if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกไม่สำเร็จ');
             mobKbfAutoCount++;
             const newQr = (res.data && res.data.palletQr) ? res.data.palletQr : ('PLT-' + cid);
+            const isComplete = !!(res.data && res.data.palletComplete);
             const savedPal = (res.data && res.data.pallet) ? res.data.pallet : {
               Pallet_QR: newQr,
               Location_ID: '',
@@ -888,13 +973,27 @@
               Leader: parsed.leader || '',
               Container_IDs: cid
             };
-            applyMobPalletDelta(savedPal, '');
+            const rmListMob = Array.isArray(res.data && res.data.removedQrs) ? res.data.removedQrs : [];
+            const isConsolidatedMob = !!(res.data && res.data.consolidated);
+            applyMobPalletDelta(savedPal, rmListMob);
+            const ctnNow = Number(savedPal.Carton_Count) || 1;
+            const totNow = Number(savedPal.Total_Cartons) || Number(parsed.totalCartons) || 0;
+            const totalQtyNow = Number(savedPal.Qty_OnHand) || autoQty;
             const pill = document.getElementById('m-kbf-count-pill');
-            if (pill) pill.textContent = 'บันทึกแล้ว ' + mobKbfAutoCount + ' พาเลท';
+            if (pill) pill.textContent = totNow > 0 ? (ctnNow + ' / ' + totNow + ' ลัง') : ('บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง');
             beep(1240, 140);
+            if (isComplete || isConsolidatedMob) setTimeout(function () { beep(1480, 160); }, 150);
+            if (returnToOpener('TWIN_KBF_SAVED', {
+              data: { palletQr: newQr, sku: skuAuto, qty: totalQtyNow, palletComplete: isComplete || isConsolidatedMob, consolidated: isConsolidatedMob, removedQrs: rmListMob, pallet: savedPal }
+            }, (isComplete || isConsolidatedMob)
+              ? ('ครบช่วงลังแล้ว (' + ctnNow + '/' + totNow + ' ลัง)! รวมเหลือ 1 พาเลท ' + newQr + ' กำลังเด้งกลับหน้าเดิม...')
+              : ('รับเข้า ' + newQr + (totNow > 0 ? (' (' + ctnNow + '/' + totNow + ' ลัง)') : '') + ' สำเร็จ! กำลังเด้งกลับหน้าเดิม...'))) {
+              return;
+            }
             setStatus(
-              'บันทึกรอจัดเก็บอัตโนมัติแล้ว! ' + newQr +
-              ' · ' + skuAuto + ' (' + autoQty + ' ชิ้น) — สแกนลังถัดไปได้เลย',
+              isComplete
+                ? ('ครบช่วงลังแล้ว! ' + newQr + ' · ' + ctnNow + '/' + totNow + ' ลัง · รวม ' + totalQtyNow.toLocaleString('th-TH') + ' ชิ้น (พร้อมพิมพ์ QR คุมทั้งพาเลท)')
+                : ('บันทึกรวมเข้าพาเลท ' + newQr + ' · ' + skuAuto + (totNow > 0 ? (' · ' + ctnNow + '/' + totNow + ' ลัง') : '') + ' (รวม ' + totalQtyNow.toLocaleString('th-TH') + ' ชิ้น) — สแกนลังถัดไปได้เลย'),
               'ok'
             );
             connectWaves(false);
@@ -913,7 +1012,10 @@
           return;
         }
         if (parsed.product) document.getElementById('m-kbf-sku').value = parsed.product;
-        if (parsed.saleOrder) document.getElementById('m-kbf-so').value = parsed.saleOrder;
+        if (parsed.saleOrder) {
+          document.getElementById('m-kbf-so').value = parsed.saleOrder;
+          syncMobKbfQrFromSo();
+        }
         if (parsed.jobId) document.getElementById('m-kbf-job').value = parsed.jobId;
         if (parsed.leader) document.getElementById('m-kbf-leader').value = parsed.leader;
         if (parsed.qtyPerCarton > 0) document.getElementById('m-kbf-qpc').value = String(parsed.qtyPerCarton);
@@ -925,6 +1027,15 @@
           qtyPerCarton: parsed.qtyPerCarton || Number(document.getElementById('m-kbf-qpc').value) || 0
         });
         renderMobKbfCartons();
+        if (mobKbfTotalCartons > 0 && mobKbfCartons.length >= mobKbfTotalCartons) {
+          beep(1180, 120);
+          setStatus('ยิงครบ ' + mobKbfCartons.length + '/' + mobKbfTotalCartons + ' ลังแล้ว! กำลังรวมเป็น 1 พาเลทอัตโนมัติ...', 'ok');
+          const saveBtnMob = document.getElementById('btn-m-kbf-save');
+          if (saveBtnMob && !saveBtnMob.disabled) {
+            setTimeout(function () { saveBtnMob.click(); }, 80);
+          }
+          return;
+        }
         beep(1020, 90);
         setStatus('เพิ่มลัง ' + cid + ' แล้ว (สะสม ' + mobKbfCartons.length + ' ลัง = ' + document.getElementById('m-kbf-qty').value + ' ชิ้น)', 'ok');
       }
@@ -961,16 +1072,23 @@
             const isLow = qty <= minSt;
             const locStr = String(p.Location_ID || '').trim();
             const slot = locStr ? (String(p.Slot || '1').trim() === '2' ? 'P2 ขวา' : 'P1 ซ้าย') : 'ยังไม่ระบุช่อง';
+            const unitStr = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+            const qpcNum = Number(p.Qty_Per_Carton) || 0;
             const ctnCnt = Number(p.Carton_Count) || 0;
             const totCtn = Number(p.Total_Cartons) || 0;
-            const packRng = String(p.Packing_Range || '').trim();
-            const ctnText = packRng
-              ? (packRng + (totCtn > 0 && packRng.indexOf('/') === -1 ? ('/' + totCtn) : '') + ' ลัง')
-              : (ctnCnt > 0 ? (ctnCnt + (totCtn > 0 ? ('/' + totCtn) : '') + ' ลัง') : '');
+            const rawRng = String(p.Packing_Range || '').trim();
+            const packRng = (/^\d{4}-\d{2}-\d{2}/.test(rawRng) || /GMT[+-]\d{4}/i.test(rawRng)) ? '' : rawRng;
+            const rangeDisp = packRng
+              ? (totCtn > 0 && packRng.indexOf('/') === -1 ? (packRng + '/' + totCtn) : packRng)
+              : (ctnCnt > 0 ? (totCtn > 0 ? (ctnCnt + '/' + totCtn) : String(ctnCnt)) : '');
+            const cartonBannerParts = [];
+            if (qpcNum > 0) cartonBannerParts.push(qpcNum.toLocaleString('th-TH') + ' ' + unitStr + '/ลัง');
+            if (rangeDisp) cartonBannerParts.push('ช่วงลัง ' + rangeDisp);
+            if (ctnCnt > 0) cartonBannerParts.push('รวม ' + ctnCnt.toLocaleString('th-TH') + ' ลัง');
+            const cartonBanner = cartonBannerParts.join(' · ');
             const kbfMeta = [
               p.Sale_Order ? ('<b>SO:</b> ' + esc(p.Sale_Order)) : '',
               p.Job_ID ? ('<b>Job:</b> ' + esc(p.Job_ID)) : '',
-              ctnText ? ('<b>จำนวนลัง:</b> ' + esc(ctnText)) : '',
               p.Leader ? ('<b>Leader:</b> ' + esc(p.Leader)) : ''
             ].filter(Boolean).join(' · ');
             html +=
@@ -986,9 +1104,12 @@
                   '</div>' +
                   '<div>' +
                     '<div style="font-size:10px;color:#94a3b8;text-align:right;">คงเหลือ</div>' +
-                    '<div class="qty-big' + (isLow ? ' low' : '') + '">' + esc(qty) + ' <span style="font-size:11px;">' + esc(p.Unit || 'ชิ้น') + '</span></div>' +
+                    '<div class="qty-big' + (isLow ? ' low' : '') + '">' + esc(qty.toLocaleString('th-TH')) + ' <span style="font-size:11px;">' + esc(unitStr) + '</span></div>' +
                   '</div>' +
                 '</div>' +
+                (cartonBanner
+                  ? ('<div style="margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(14,165,233,0.16);border:1px solid #38bdf8;color:#bae6fd;font-size:12.5px;font-weight:800;">' + esc(cartonBanner) + '</div>')
+                  : '') +
                 '<div class="info-meta">' +
                   '<b>SKU:</b> ' + esc(p.SKU) + ' · <b>สินค้า:</b> ' + esc(p.Product_Name || '-') + '<br>' +
                   '<b>Min:</b> ' + esc(minSt) + (isLow ? ' <span class="pill pill-warn">ใกล้หมด</span>' : '') +
@@ -996,9 +1117,8 @@
                   (kbfMeta ? ('<br>' + kbfMeta) : '') +
                 '</div>' +
                 '<div class="btn-row" style="margin-top:10px;">' +
-                  '<button type="button" class="btn ' + (!locStr ? 'btn-warning' : 'btn-primary') + ' btn-xl btn-open-putaway" data-qr="' + esc(p.Pallet_QR) + '">' +
-                    (!locStr ? 'ระบุพิกัด &amp; ช่องพาเลท (จัดเก็บ)' : 'ย้ายพิกัด / เปลี่ยนช่อง') +
-                  '</button>' +
+                  '<button type="button" class="btn btn-danger btn-issue-full-pallet" data-qr="' + esc(p.Pallet_QR) + '" style="flex:1;min-height:48px;">📦 เบิกทั้งพาเลท</button>' +
+                  '<button type="button" class="btn btn-primary btn-open-issue-cartons" data-qr="' + esc(p.Pallet_QR) + '" style="flex:1;min-height:48px;">📦 เบิกบางลัง</button>' +
                 '</div>' +
                 '<div class="btn-row" style="margin-top:6px;">' +
                   '<button type="button" class="btn btn-success btn-xl btn-open-quick-basket" ' +
@@ -1007,7 +1127,12 @@
                     'data-sku="' + esc(p.SKU || '') + '" ' +
                     'data-name="' + esc(p.Product_Name || '') + '" ' +
                     'data-qty="' + esc(qty) + '">' +
-                    'ลงตะกร้าแยกออเดอร์' +
+                    '🧺 ลงตะกร้าแยกออเดอร์' +
+                  '</button>' +
+                '</div>' +
+                '<div class="btn-row" style="margin-top:6px;">' +
+                  '<button type="button" class="btn ' + (!locStr ? 'btn-warning' : 'btn-slate') + ' btn-open-putaway" data-qr="' + esc(p.Pallet_QR) + '" style="min-height:42px;">' +
+                    (!locStr ? 'ระบุพิกัด &amp; ช่องพาเลท (จัดเก็บ)' : 'ย้ายพิกัด / เปลี่ยนช่อง') +
                   '</button>' +
                 '</div>' +
               '</div>';
@@ -1053,7 +1178,7 @@
       }
 
       async function postGas(action, payload) {
-        
+        // กรณีเปิดผ่านเว็บแอป TEST2 โดยตรง ให้ใช้ rpc()
         if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.rpc === 'function') {
           return new Promise(function (resolve, reject) {
             let fnName = '';
@@ -1064,6 +1189,7 @@
             else if (action === 'quickScanToBasket') { fnName = 'quickScanToBasket'; args = [payload.data || {}]; }
             else if (action === 'savePallet') { fnName = 'savePallet'; args = [payload.data || {}]; }
             else if (action === 'assignPalletLocation') { fnName = 'assignPalletLocation'; args = [payload.data || {}]; }
+            else if (action === 'issueByMasterQr') { fnName = 'issueByMasterQr'; args = [payload.data || {}]; }
             else { reject(new Error('Unsupported action: ' + action)); return; }
 
             google.script.run
@@ -1073,7 +1199,7 @@
           });
         }
 
-        
+        // กรณีเปิดเป็นหน้าสแกนแยก (Standalone / มือถือ / GitHub Pages) — เชื่อมต่อตรงไม่บังคับรหัสลับ
         const url = (urlInp && urlInp.value.trim()) || DEFAULT_EXEC_URL;
         if (!url) throw new Error('กรุณาระบุลิงก์ GAS /exec');
         localStorage.setItem(LS_KEY, url);
@@ -1114,7 +1240,11 @@
 
       function applyMobPalletDelta(palletObj, removeQr) {
         const rmKeys = {};
-        if (removeQr) rmKeys[String(removeQr).trim().toUpperCase()] = true;
+        if (Array.isArray(removeQr)) {
+          removeQr.forEach(function (q) { if (q) rmKeys[String(q).trim().toUpperCase()] = true; });
+        } else if (removeQr) {
+          rmKeys[String(removeQr).trim().toUpperCase()] = true;
+        }
         if (palletObj && palletObj.Pallet_QR) rmKeys[String(palletObj.Pallet_QR).trim().toUpperCase()] = true;
         cachedPallets = cachedPallets.filter(function (p) {
           return !rmKeys[String(p.Pallet_QR || '').trim().toUpperCase()];
@@ -1253,6 +1383,12 @@
           return;
         }
 
+        if (isReturnToOpenerMode()) {
+          beep(1080, 120);
+          returnToOpener('TWIN_PICK_SCAN', { code: clean }, 'สแกนพบ ' + clean + ' — กำลังเด้งกลับหน้าเดิม...');
+          return;
+        }
+
         const parsedPick = parseTwinQrInput(clean);
         const matchedPallet = renderInstantPalletCard(clean);
         lastMatchedPallet = matchedPallet || null;
@@ -1380,7 +1516,7 @@
           videoEl.srcObject = stream;
           await videoEl.play();
 
-          
+          // รอตรวจเฟรมภาพจริงไม่เกิน 2.5 วินาที (กันจอดำค้าง)
           const waitStart = Date.now();
           while (videoEl.videoWidth === 0 && (Date.now() - waitStart) < 2500) {
             await new Promise(function (r) { setTimeout(r, 100); });
@@ -1436,7 +1572,7 @@
             ctx.drawImage(img, 0, 0, w, h);
             decoded = await decodeCanvasQr(w, h);
           }
-          
+          // ลองครอปตรงกลางภาพ 65% เผื่อ QR อยู่ไกลกลางภาพ
           if (!decoded) {
             const iw = img.naturalWidth || img.width;
             const ih = img.naturalHeight || img.height;
@@ -1534,6 +1670,11 @@
           document.getElementById('confirm-card').style.display = 'none';
           const lastQr = currentMatch.palletQr;
           currentMatch = null;
+          if (returnToOpener('TWIN_PICK_SAVED', {
+            data: Object.assign({ palletQr: lastQr }, res.data || {})
+          }, 'ยืนยันหยิบใส่ตะกร้า #' + (res.data.basketNo || '-') + ' เรียบร้อย! กำลังเด้งกลับหน้าเดิม...')) {
+            return;
+          }
           await connectWaves(true);
           if (res.data && res.data.palletRemoved) {
             palletResultEl.innerHTML =
@@ -1745,11 +1886,22 @@
         selectedPutawayPallet = found;
         const curLoc = String(found.Location_ID || '').trim();
         const curSlot = String(found.Slot || '1').trim() === '2' ? '2' : '1';
-        const packRng = String(found.Packing_Range || '').trim();
+        const cntNum = Number(found.Carton_Count) || 0;
         const totCtn = Number(found.Total_Cartons) || 0;
-        const rangeDisp = packRng
-          ? (totCtn > 0 && packRng.indexOf('/') === -1 ? (packRng + ' / ' + totCtn) : packRng)
-          : (totCtn > 0 ? ('- / ' + totCtn) : '-');
+        const rawRng = String(found.Packing_Range || '').trim();
+        const isDateLike = /^\d{4}-\d{2}-\d{2}/.test(rawRng) || /GMT[+-]\d{4}/i.test(rawRng);
+        const packRng = isDateLike ? '' : rawRng;
+        let rangeDisp = '-';
+        if (cntNum > 0 && totCtn > 0) {
+          const singleM = (cntNum === 1 && packRng) ? packRng.match(/^(\d+)(?:\s*\/\s*(\d+))?$/) : null;
+          rangeDisp = singleM ? (singleM[1] + '/' + (singleM[2] || totCtn)) : (cntNum + '/' + totCtn);
+        } else if (packRng) {
+          rangeDisp = (totCtn > 0 && /^\d+$/.test(packRng)) ? (packRng + '/' + totCtn) : packRng;
+        } else if (cntNum > 0) {
+          rangeDisp = String(cntNum);
+        } else if (totCtn > 0) {
+          rangeDisp = '0/' + totCtn;
+        }
         const setVal = function (id, val) {
           const n = document.getElementById(id);
           if (n) n.value = (val !== undefined && val !== null && String(val).trim() !== '') ? String(val) : '-';
@@ -1873,7 +2025,193 @@
         }
       });
 
+      let selectedIssuePallet = null;
+
+      function updateIssueCartonsPreview() {
+        const prevEl = document.getElementById('ic-calc-preview');
+        const inp = document.getElementById('ic-cartons');
+        if (!selectedIssuePallet || !prevEl || !inp) return;
+        const p = selectedIssuePallet;
+        const curQty = Number(p.Qty_OnHand) || 0;
+        const curCnt = Number(p.Carton_Count) || 0;
+        const qpc = Number(p.Qty_Per_Carton) > 0 ? Number(p.Qty_Per_Carton) : (curCnt > 0 ? Math.round(curQty / curCnt) : 0);
+        const unitStr = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+        const maxCtn = curCnt > 0 ? curCnt : (qpc > 0 ? Math.max(1, Math.floor(curQty / qpc)) : 1);
+        let req = Math.floor(Number(inp.value) || 1);
+        if (req < 1) req = 1;
+        if (req > maxCtn) req = maxCtn;
+        const deductQty = qpc > 0 ? Math.min(curQty, req * qpc) : curQty;
+        const remQty = Math.max(0, curQty - deductQty);
+        const remCtn = Math.max(0, maxCtn - req);
+        prevEl.textContent = qpc > 0
+          ? ('ตัดสต็อก ' + req + ' ลัง × ' + qpc.toLocaleString('th-TH') + ' = ' + deductQty.toLocaleString('th-TH') + ' ' + unitStr +
+              (remQty <= 0 ? ' (หมดพาเลท — นำออกจากพิกัด)' : (' · คงเหลือ ' + remCtn + ' ลัง / ' + remQty.toLocaleString('th-TH') + ' ' + unitStr)))
+          : 'พาเลทนี้ยังไม่มีข้อมูลจำนวนชิ้นต่อลัง (Qty_Per_Carton)';
+      }
+
+      function openIssueCartonsCard(p) {
+        if (!p) return;
+        const curQty = Number(p.Qty_OnHand) || 0;
+        const curCnt = Number(p.Carton_Count) || 0;
+        const qpc = Number(p.Qty_Per_Carton) > 0 ? Number(p.Qty_Per_Carton) : (curCnt > 0 ? Math.round(curQty / curCnt) : 0);
+        if (qpc <= 0) {
+          beep(260, 180);
+          setStatus('พาเลท ' + p.Pallet_QR + ' ไม่มีข้อมูลจำนวนชิ้นต่อลัง (Qty_Per_Carton) — ใช้ปุ่ม "📦 เบิกทั้งพาเลท" ได้เลย', 'err');
+          return;
+        }
+        selectedIssuePallet = p;
+        const unitStr = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+        const maxCtn = curCnt > 0 ? curCnt : Math.max(1, Math.floor(curQty / qpc));
+        document.getElementById('ic-info').textContent =
+          p.Pallet_QR + ' | ' + (p.Location_ID || 'รอจัดเก็บ') + ' | SKU: ' + (p.SKU || '-') +
+          ' · ' + qpc.toLocaleString('th-TH') + ' ' + unitStr + '/ลัง · คงเหลือ ' + maxCtn + ' ลัง (' + curQty.toLocaleString('th-TH') + ' ' + unitStr + ')';
+        const inp = document.getElementById('ic-cartons');
+        if (inp) { inp.value = '1'; inp.min = '1'; inp.max = String(maxCtn); }
+        const noteEl = document.getElementById('ic-note');
+        if (noteEl) noteEl.value = '';
+        updateIssueCartonsPreview();
+        document.getElementById('confirm-card').style.display = 'none';
+        document.getElementById('quick-basket-card').style.display = 'none';
+        document.getElementById('putaway-card').style.display = 'none';
+        const icCard = document.getElementById('issue-cartons-card');
+        icCard.style.display = 'block';
+        icCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      async function handleIssueFullPallet(p, triggerBtn) {
+        if (!p) return;
+        const curQty = Number(p.Qty_OnHand) || 0;
+        const curCnt = Number(p.Carton_Count) || 0;
+        const unitStr = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+        const ok = window.confirm(
+          'ยืนยันเบิกจ่ายทั้งพาเลท ' + p.Pallet_QR + '?\n' +
+          'SKU: ' + (p.SKU || '-') + ' · พิกัด: ' + (p.Location_ID || 'รอจัดเก็บ') + '\n' +
+          'จำนวนทั้งหมด: ' + curQty.toLocaleString('th-TH') + ' ' + unitStr + (curCnt > 0 ? (' (' + curCnt + ' ลัง)') : '') + '\n\n' +
+          '(ระบบจะตัดสต็อกเหลือ 0 และนำพาเลทออกจากพิกัดทันที)'
+        );
+        if (!ok) return;
+        if (triggerBtn) triggerBtn.disabled = true;
+        setStatus('กำลังเบิกจ่ายทั้งพาเลท ' + p.Pallet_QR + '...');
+        try {
+          const res = await postGas('issueByMasterQr', {
+            data: {
+              palletQr: p.Pallet_QR,
+              mode: 'full_pallet',
+              pickerName: 'Mobile-Live'
+            }
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'เบิกจ่ายทั้งพาเลทไม่สำเร็จ');
+          beep(1240, 160);
+          applyMobPalletDelta(null, p.Pallet_QR);
+          document.getElementById('issue-cartons-card').style.display = 'none';
+          document.getElementById('quick-basket-card').style.display = 'none';
+          document.getElementById('confirm-card').style.display = 'none';
+          palletResultEl.innerHTML =
+            '<div class="info-card" style="border-color:#22c55e;">' +
+              '<div style="font-size:14px;font-weight:800;color:#4ade80;">เบิกจ่ายทั้งพาเลท ' + esc(p.Pallet_QR) + ' เรียบร้อยแล้ว</div>' +
+              '<div class="info-meta">SKU: ' + esc(p.SKU || '-') + ' · ตัดจ่าย ' + esc(Number(res.data.issuedQty || curQty).toLocaleString('th-TH')) + ' ' + esc(unitStr) +
+                (res.data.issuedCartons > 0 ? (' (' + esc(res.data.issuedCartons) + ' ลัง)') : '') + ' · นำออกจากพิกัดแล้ว</div>' +
+            '</div>';
+          setStatus('เบิกทั้งพาเลท ' + p.Pallet_QR + ' (' + Number(res.data.issuedQty || curQty).toLocaleString('th-TH') + ' ' + unitStr + ') สำเร็จ!', 'ok');
+          if (window.opener && !window.opener.closed) {
+            try { window.opener.postMessage({ type: 'TWIN_PICK_SAVED', data: { basketNo: 'เบิกทั้งพาเลท ' + p.Pallet_QR } }, '*'); } catch (e) {}
+          }
+          connectWaves(false);
+        } catch (e) {
+          beep(240, 220);
+          setStatus('เบิกทั้งพาเลทไม่สำเร็จ: ' + e.message, 'err');
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+      }
+
+      document.getElementById('ic-cartons').addEventListener('input', updateIssueCartonsPreview);
+      document.getElementById('btn-ic-dec').addEventListener('click', function () {
+        const inp = document.getElementById('ic-cartons');
+        if (!inp) return;
+        inp.value = String(Math.max(1, (parseInt(inp.value, 10) || 1) - 1));
+        updateIssueCartonsPreview();
+      });
+      document.getElementById('btn-ic-inc').addEventListener('click', function () {
+        const inp = document.getElementById('ic-cartons');
+        if (!inp) return;
+        const maxV = parseInt(inp.max, 10) || 9999;
+        inp.value = String(Math.min(maxV, (parseInt(inp.value, 10) || 1) + 1));
+        updateIssueCartonsPreview();
+      });
+      document.getElementById('btn-ic-all').addEventListener('click', function () {
+        const inp = document.getElementById('ic-cartons');
+        if (!inp) return;
+        inp.value = String(parseInt(inp.max, 10) || 1);
+        updateIssueCartonsPreview();
+      });
+      document.getElementById('btn-ic-cancel').addEventListener('click', function () {
+        document.getElementById('issue-cartons-card').style.display = 'none';
+        selectedIssuePallet = null;
+      });
+      document.getElementById('btn-ic-confirm').addEventListener('click', async function () {
+        if (!selectedIssuePallet) return;
+        const cartons = Math.max(1, Math.floor(Number(document.getElementById('ic-cartons').value) || 0));
+        const note = document.getElementById('ic-note') ? document.getElementById('ic-note').value.trim() : '';
+        const btn = document.getElementById('btn-ic-confirm');
+        btn.disabled = true;
+        try {
+          const p = selectedIssuePallet;
+          const res = await postGas('issueByMasterQr', {
+            data: {
+              palletQr: p.Pallet_QR,
+              mode: 'by_cartons',
+              cartonsToIssue: cartons,
+              note: note,
+              pickerName: 'Mobile-Live'
+            }
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'เบิกบางลังไม่สำเร็จ');
+          beep(1240, 160);
+          const d = res.data || {};
+          document.getElementById('issue-cartons-card').style.display = 'none';
+          selectedIssuePallet = null;
+          if (d.palletRemoved) {
+            applyMobPalletDelta(null, p.Pallet_QR);
+            palletResultEl.innerHTML =
+              '<div class="info-card" style="border-color:#22c55e;">' +
+                '<div style="font-size:14px;font-weight:800;color:#4ade80;">เบิก ' + esc(d.issuedCartons) + ' ลัง (' + esc(Number(d.issuedQty || 0).toLocaleString('th-TH')) + ' ' + esc(d.unit || 'ชิ้น') + ') — หมดพาเลท ' + esc(p.Pallet_QR) + ' และนำออกจากพิกัดแล้ว</div>' +
+              '</div>';
+          } else {
+            if (d.pallet) applyMobPalletDelta(d.pallet, '');
+            renderInstantPalletCard(p.Pallet_QR);
+          }
+          setStatus(
+            'เบิก ' + (d.issuedCartons || cartons) + ' ลัง (' + Number(d.issuedQty || 0).toLocaleString('th-TH') + ' ' + (d.unit || 'ชิ้น') + ') จาก ' + p.Pallet_QR + ' เรียบร้อย!' +
+            (d.palletRemoved ? ' (หมดพาเลทแล้ว)' : (' คงเหลือ ' + d.remainingCartons + ' ลัง / ' + Number(d.remainingQty || 0).toLocaleString('th-TH') + ' ' + (d.unit || 'ชิ้น'))),
+            'ok'
+          );
+          if (window.opener && !window.opener.closed) {
+            try { window.opener.postMessage({ type: 'TWIN_PICK_SAVED', data: { basketNo: 'เบิกบางลัง ' + p.Pallet_QR } }, '*'); } catch (e) {}
+          }
+          connectWaves(false);
+        } catch (e) {
+          beep(240, 220);
+          setStatus('เบิกบางลังไม่สำเร็จ: ' + e.message, 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
       palletResultEl.addEventListener('click', function (ev) {
+        const fullBtn = ev.target.closest('.btn-issue-full-pallet');
+        if (fullBtn) {
+          const qr = fullBtn.getAttribute('data-qr') || '';
+          const found = findExistingPalletForPutaway(qr);
+          if (found) handleIssueFullPallet(found, fullBtn);
+          return;
+        }
+        const partBtn = ev.target.closest('.btn-open-issue-cartons');
+        if (partBtn) {
+          const qr = partBtn.getAttribute('data-qr') || '';
+          const found = findExistingPalletForPutaway(qr);
+          if (found) openIssueCartonsCard(found);
+          return;
+        }
         const paBtn = ev.target.closest('.btn-open-putaway');
         if (paBtn) {
           openPutawayCardForQr(paBtn.getAttribute('data-qr') || '');
@@ -1938,6 +2276,11 @@
           document.getElementById('quick-basket-card').style.display = 'none';
           const lastQr = selectedQuickPallet.palletQr;
           selectedQuickPallet = null;
+          if (returnToOpener('TWIN_PICK_SAVED', {
+            data: Object.assign({ palletQr: lastQr }, res.data || {})
+          }, 'ลงตะกร้า #' + (res.data.basketNo || '-') + ' เรียบร้อย! กำลังเด้งกลับหน้าเดิม...')) {
+            return;
+          }
           await connectWaves(true);
           if (res.data && res.data.palletRemoved) {
             palletResultEl.innerHTML =
@@ -1995,11 +2338,13 @@
         if (isPutaway) {
           document.getElementById('confirm-card').style.display = 'none';
           document.getElementById('quick-basket-card').style.display = 'none';
+          document.getElementById('issue-cartons-card').style.display = 'none';
           refreshMobPutawayPalletOptions();
           setStatus('โหมดจัดเก็บเข้าพิกัด (Put-Away) — สแกน QR พาเลท / ลัง KBF หรือเลือกพาเลทด้านล่างเพื่อระบุพิกัด', 'ok');
         } else if (isRecv) {
           document.getElementById('confirm-card').style.display = 'none';
           document.getElementById('quick-basket-card').style.display = 'none';
+          document.getElementById('issue-cartons-card').style.display = 'none';
           setStatus('โหมดรับเข้าลังผลิต KBF (รอจัดเก็บ) — ยิงสะสมทีละลัง (กันซ้ำอัตโนมัติ)', 'ok');
         } else {
           setStatus('โหมดสแกนหยิบพาเลท / แยกตะกร้าพร้อมใช้งาน', 'ok');
@@ -2027,12 +2372,19 @@
           if (qpc > 0 && cnt > 0) document.getElementById('m-kbf-qty').value = String(qpc * cnt);
         });
       });
+      document.getElementById('m-kbf-so').addEventListener('input', syncMobKbfQrFromSo);
+      document.getElementById('m-kbf-qr').addEventListener('input', function (e) {
+        if (e && e.target) e.target.dataset.autoSoQr = '';
+      });
       document.getElementById('btn-m-kbf-clear').addEventListener('click', function () {
         mobKbfCartons = [];
         mobKbfTotalCartons = 0;
         ['m-kbf-sku', 'm-kbf-qr', 'm-kbf-so', 'm-kbf-job', 'm-kbf-qpc', 'm-kbf-cnt', 'm-kbf-qty', 'm-kbf-leader', 'm-kbf-range'].forEach(function (id) {
           const n = document.getElementById(id);
-          if (n) n.value = '';
+          if (n) {
+            n.value = '';
+            if (n.dataset) n.dataset.autoSoQr = '';
+          }
         });
         renderMobKbfCartons();
         setStatus('ล้างข้อมูลรับเข้าลัง KBF แล้ว');
@@ -2072,10 +2424,18 @@
           if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกพาเลทไม่สำเร็จ');
           beep(1240, 140);
           const savedQr = (res.data && res.data.palletQr) ? res.data.palletQr : '';
+          const isCompleteManual = !!(res.data && res.data.palletComplete);
           if (res.data && res.data.pallet) {
             applyMobPalletDelta(res.data.pallet, '');
           }
           document.getElementById('btn-m-kbf-clear').click();
+          if (returnToOpener('TWIN_KBF_SAVED', {
+            data: { palletQr: savedQr, sku: skuVal, qty: qtyVal, palletComplete: isCompleteManual, pallet: res.data && res.data.pallet }
+          }, isCompleteManual
+            ? ('ครบช่วงลังแล้ว! กำลังเด้งกลับหน้าเดิมเพื่อสร้าง QR คุมทั้งพาเลท ' + savedQr + '...')
+            : ('รับเข้าพาเลท ' + savedQr + ' (รอจัดเก็บ) สำเร็จ! กำลังเด้งกลับหน้าเดิม...'))) {
+            return;
+          }
           setStatus('รับเข้าพาเลท ' + savedQr + ' แล้ว (รอจัดเก็บ — สแกน QR นี้เพื่อระบุพิกัดทีหลังได้)', 'ok');
           connectWaves(false);
         } catch (e) {
@@ -2087,6 +2447,7 @@
       });
 
       const urlMode = (params.get('mode') || '').trim().toLowerCase();
+      const autoStartReturnCam = !IS_GAS_HOST && (params.get('returnTo') || '').trim().toLowerCase() === 'opener';
       if (urlMode === 'putaway') {
         setMobScanMode('putaway', true);
         if (!IS_GAS_HOST) {
@@ -2094,8 +2455,14 @@
         }
       } else if (urlMode === 'receive' || urlMode === 'kbf') {
         setMobScanMode('receive', true);
+        if (autoStartReturnCam) {
+          setTimeout(function () { startCamera('environment'); }, 150);
+        }
       } else if (urlMode === 'pick') {
         setMobScanMode('pick', true);
+        if (autoStartReturnCam) {
+          setTimeout(function () { startCamera('environment'); }, 150);
+        }
       } else {
         setMobScanMode('pick', false);
         if (typeof google !== 'undefined' && google.script && google.script.url && typeof google.script.url.getLocation === 'function') {
