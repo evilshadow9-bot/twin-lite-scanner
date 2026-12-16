@@ -2284,7 +2284,7 @@
         }
         populateBatchLocationSelect();
         refreshMobPutawayPalletOptions();
-        const allWaves = cachedWaves;
+        const allWaves = (cachedWaves || []).filter(function (w) { return (Number(w.Order_Count) || 0) > 0; });
         const activeWaves = allWaves.filter(function (w) { return w.Status === 'ACTIVE'; });
         const list = activeWaves.length > 0 ? activeWaves : allWaves.slice(-5).reverse();
         const prevWave = waveSel.value;
