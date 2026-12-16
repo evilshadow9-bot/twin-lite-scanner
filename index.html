@@ -983,17 +983,28 @@
             if (pill) pill.textContent = totNow > 0 ? (ctnNow + ' / ' + totNow + ' ลัง') : ('บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง');
             beep(1240, 140);
             if (isComplete || isConsolidatedMob) setTimeout(function () { beep(1480, 160); }, 150);
-            if (returnToOpener('TWIN_KBF_SAVED', {
-              data: { palletQr: newQr, sku: skuAuto, qty: totalQtyNow, palletComplete: isComplete || isConsolidatedMob, consolidated: isConsolidatedMob, removedQrs: rmListMob, pallet: savedPal }
-            }, (isComplete || isConsolidatedMob)
-              ? ('ครบช่วงลังแล้ว (' + ctnNow + '/' + totNow + ' ลัง)! รวมเหลือ 1 พาเลท ' + newQr + ' กำลังเด้งกลับหน้าเดิม...')
-              : ('รับเข้า ' + newQr + (totNow > 0 ? (' (' + ctnNow + '/' + totNow + ' ลัง)') : '') + ' สำเร็จ! กำลังเด้งกลับหน้าเดิม...'))) {
-              return;
+            // ซิงก์ข้อมูลกลับหน้าหลักเบื้องหลังโดยค้างอยู่หน้าสแกนเดิม + เปิดกล้องค้างไว้ให้ยิงลังถัดไปเรื่อยๆ
+            if (window.opener && !window.opener.closed) {
+              try {
+                window.opener.postMessage({
+                  type: 'TWIN_KBF_SAVED',
+                  data: {
+                    palletQr: newQr,
+                    sku: skuAuto,
+                    qty: totalQtyNow,
+                    palletComplete: isComplete || isConsolidatedMob,
+                    consolidated: isConsolidatedMob,
+                    removedQrs: rmListMob,
+                    pallet: savedPal,
+                    stayOpen: true
+                  }
+                }, '*');
+              } catch (e) {}
             }
             setStatus(
-              isComplete
-                ? ('ครบช่วงลังแล้ว! ' + newQr + ' · ' + ctnNow + '/' + totNow + ' ลัง · รวม ' + totalQtyNow.toLocaleString('th-TH') + ' ชิ้น (พร้อมพิมพ์ QR คุมทั้งพาเลท)')
-                : ('บันทึกรวมเข้าพาเลท ' + newQr + ' · ' + skuAuto + (totNow > 0 ? (' · ' + ctnNow + '/' + totNow + ' ลัง') : '') + ' (รวม ' + totalQtyNow.toLocaleString('th-TH') + ' ชิ้น) — สแกนลังถัดไปได้เลย'),
+              (isComplete || isConsolidatedMob)
+                ? ('ครบช่วงลังแล้ว! ' + newQr + ' · ' + ctnNow + '/' + totNow + ' ลัง · รวม ' + totalQtyNow.toLocaleString('th-TH') + ' ชิ้น — ยิงลังถัดไปต่อได้เลย')
+                : ('รับเข้ารวมเข้าพาเลท ' + newQr + ' · ' + skuAuto + (totNow > 0 ? (' · ' + ctnNow + '/' + totNow + ' ลัง') : '') + ' (รวม ' + totalQtyNow.toLocaleString('th-TH') + ' ชิ้น) — ยิงลังถัดไปต่อได้เลย'),
               'ok'
             );
             connectWaves(false);
@@ -2425,18 +2436,36 @@
           beep(1240, 140);
           const savedQr = (res.data && res.data.palletQr) ? res.data.palletQr : '';
           const isCompleteManual = !!(res.data && res.data.palletComplete);
+          const isConsolidatedManual = !!(res.data && res.data.consolidated);
+          const rmListManual = Array.isArray(res.data && res.data.removedQrs) ? res.data.removedQrs : [];
           if (res.data && res.data.pallet) {
-            applyMobPalletDelta(res.data.pallet, '');
+            applyMobPalletDelta(res.data.pallet, rmListManual);
           }
           document.getElementById('btn-m-kbf-clear').click();
-          if (returnToOpener('TWIN_KBF_SAVED', {
-            data: { palletQr: savedQr, sku: skuVal, qty: qtyVal, palletComplete: isCompleteManual, pallet: res.data && res.data.pallet }
-          }, isCompleteManual
-            ? ('ครบช่วงลังแล้ว! กำลังเด้งกลับหน้าเดิมเพื่อสร้าง QR คุมทั้งพาเลท ' + savedQr + '...')
-            : ('รับเข้าพาเลท ' + savedQr + ' (รอจัดเก็บ) สำเร็จ! กำลังเด้งกลับหน้าเดิม...'))) {
-            return;
+          // ซิงก์ข้อมูลกลับหน้าหลักเบื้องหลังโดยค้างอยู่หน้าสแกนเดิม + เปิดกล้องค้างไว้ให้ยิงลังถัดไปเรื่อยๆ
+          if (window.opener && !window.opener.closed) {
+            try {
+              window.opener.postMessage({
+                type: 'TWIN_KBF_SAVED',
+                data: {
+                  palletQr: savedQr,
+                  sku: skuVal,
+                  qty: qtyVal,
+                  palletComplete: isCompleteManual || isConsolidatedManual,
+                  consolidated: isConsolidatedManual,
+                  removedQrs: rmListManual,
+                  pallet: res.data && res.data.pallet,
+                  stayOpen: true
+                }
+              }, '*');
+            } catch (e) {}
           }
-          setStatus('รับเข้าพาเลท ' + savedQr + ' แล้ว (รอจัดเก็บ — สแกน QR นี้เพื่อระบุพิกัดทีหลังได้)', 'ok');
+          setStatus(
+            (isCompleteManual || isConsolidatedManual)
+              ? ('ครบช่วงลังแล้ว! บันทึกพาเลท ' + savedQr + ' แล้ว (รอจัดเก็บ) — ยิงลังถัดไปต่อได้เลย')
+              : ('รับเข้าพาเลท ' + savedQr + ' แล้ว (รอจัดเก็บ) — ยิงลังถัดไปต่อได้เลย'),
+            'ok'
+          );
           connectWaves(false);
         } catch (e) {
           beep(240, 220);
