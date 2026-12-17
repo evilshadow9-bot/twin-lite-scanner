@@ -5420,9 +5420,46 @@
       /* ===== 📜 ประวัติการยิงรับเข้าล่าสุดวันนี้ (20 รายการ สำหรับ BT-A500 320x480) ===== */
       let recentRcvLoading = false;
       function getMobTodayYmd() {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Bangkok',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(new Date());
+          if (/^\d{4}-\d{2}-\d{2}$/.test(parts)) return parts;
+        } catch (e) {}
         const d = new Date();
         const pad = function (n) { return n < 10 ? ('0' + n) : String(n); };
         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+      function formatRecentTimeBangkok(rawTs) {
+        const s = String(rawTs || '').trim();
+        if (!s) return '-';
+        // กรณีข้อมูลจาก GAS ที่จัดรูปแบบเวลาไทยไว้แล้ว (YYYY-MM-DD HH:mm:ss ไม่มี timezone suffix)
+        if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}$/.test(s)) {
+          return s.slice(11, 19);
+        }
+        try {
+          const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
+          const iso = s.indexOf('T') !== -1 ? (hasTz ? s : (s + 'Z')) : (s.replace(' ', 'T') + (hasTz ? '' : 'Z'));
+          const dt = new Date(iso);
+          if (!isNaN(dt.getTime())) {
+            return new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Bangkok',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: false
+            }).format(dt);
+          }
+        } catch (e) {}
+        return s.length >= 19 ? s.slice(11, 19) : s;
+      }
+      function isNonReceiveHistoryRow(it) {
+        const modeUp = String((it && it.Scan_Mode) || '').trim().toUpperCase();
+        if (!modeUp) return false;
+        return /PUTAWAY|EDIT|RELOCATE/.test(modeUp);
       }
       async function loadMobRecentReceiveHistory() {
         if (recentRcvLoading) return;
@@ -5434,20 +5471,19 @@
         if (sumEl) sumEl.textContent = 'กำลังดึงประวัติการยิงรับเข้าวันนี้...';
         if (listEl) listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:10px;font-size:12px;">กำลังโหลด...</div>';
         try {
-          let sum = {};
-          let items = [];
+          let rawItems = [];
           let speedLabel = '';
           if (isDirectSupabaseReady()) {
             const rpcHist = await callSupabaseRpc('rpc_fast_recent_history', {
               p_pin: directSupaCfg.pin,
-              p_limit: 20
+              p_limit: 40
             });
             speedLabel = ' · ⚡ ' + rpcHist.ms + ' ms';
             const rawData = rpcHist.data;
             const rawList = Array.isArray(rawData)
               ? rawData
               : (Array.isArray(rawData && rawData.items) ? rawData.items : []);
-            items = rawList.map(function (r) {
+            rawItems = rawList.map(function (r) {
               return {
                 History_ID: String(r.history_id || r.History_ID || ''),
                 Received_At: String(r.received_at || r.Received_At || ''),
@@ -5461,24 +5497,27 @@
                 Operator_Name: String(r.operator_name || r.Operator_Name || '')
               };
             });
-            sum = (rawData && rawData.summary) ? rawData.summary : {
-              todayTransactions: items.length,
-              totalCartons: items.reduce(function (a, x) { return a + (Number(x.Carton_Count) || 0); }, 0),
-              totalPieces: items.reduce(function (a, x) { return a + (Number(x.Total_Qty) || 0); }, 0)
-            };
           } else {
             const todayStr = getMobTodayYmd();
             const res = await postGas('getReceiveHistory', {
-              data: { dateFrom: todayStr, dateTo: todayStr, limit: 20 }
+              data: { dateFrom: todayStr, dateTo: todayStr, limit: 40 }
             });
             if (!res || !res.ok) throw new Error((res && res.error) || 'โหลดประวัติไม่สำเร็จ');
-            sum = res.summary || (res.data && res.data.summary) || {};
-            items = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
+            rawItems = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
           }
+
+          // กรองเฉพาะรายการรับเข้าจริง (ไม่นับ PUTAWAY / EDIT / RELOCATE ในยอดสรุปและรายการ)
+          const items = rawItems.filter(function (it) { return !isNonReceiveHistoryRow(it); }).slice(0, 20);
+          const sum = {
+            todayTransactions: items.length,
+            totalCartons: items.reduce(function (a, x) { return a + (Number(x.Carton_Count) || 0); }, 0),
+            totalPieces: items.reduce(function (a, x) { return a + (Number(x.Total_Qty) || 0); }, 0)
+          };
+
           if (sumEl) {
-            sumEl.innerHTML = 'วันนี้: <b style="color:#4ade80;">' + (Number(sum.todayTransactions) || 0) + '</b> ครั้ง · ' +
-              '<b style="color:#38bdf8;">' + (Number(sum.totalCartons) || 0) + '</b> ลัง · ' +
-              '<b style="color:#fbbf24;">' + (Number(sum.totalPieces) || 0).toLocaleString('th-TH') + '</b> ชิ้น' +
+            sumEl.innerHTML = 'รับเข้าวันนี้: <b style="color:#4ade80;">' + sum.todayTransactions + '</b> ครั้ง · ' +
+              '<b style="color:#38bdf8;">' + sum.totalCartons + '</b> ลัง · ' +
+              '<b style="color:#fbbf24;">' + sum.totalPieces.toLocaleString('th-TH') + '</b> ชิ้น' +
               (speedLabel ? ('<span style="color:#34d399;font-weight:700;">' + esc(speedLabel) + '</span>') : '');
           }
           if (!listEl) return;
@@ -5486,21 +5525,36 @@
             listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">ยังไม่มีประวัติการยิงรับเข้าในวันนี้</div>';
           } else {
             listEl.innerHTML = items.map(function (it) {
-              const timePart = String(it.Received_At || '').length >= 19 ? String(it.Received_At).slice(11, 19) : String(it.Received_At || '-');
-              const locTxt = it.Location_ID ? (esc(it.Location_ID) + ' P' + esc(it.Slot || '1')) : 'รอจัดเก็บ';
+              const qrStr = String(it.Pallet_QR || '').trim();
+              const livePal = qrStr ? (palletCacheMap.get(qrStr.toUpperCase()) || null) : null;
+              const effLoc = String((livePal && livePal.Location_ID) || it.Location_ID || '').trim();
+              const effSlot = effLoc ? (String((livePal && livePal.Slot) || it.Slot || '1').trim() === '2' ? '2' : '1') : '';
+              const timePart = formatRecentTimeBangkok(it.Received_At);
               const qtyTxt = (Number(it.Total_Qty) || 0).toLocaleString('th-TH') + ' ชิ้น' +
                 (Number(it.Carton_Count) > 0 ? (' (' + it.Carton_Count + ' ลัง)') : '');
+              const statusBadge = effLoc
+                ? ('<span style="background:rgba(22,163,74,0.22);color:#86efac;border:1px solid #22c55e;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;">✅ จัดเก็บแล้ว (' + esc(effLoc) + ' P' + esc(effSlot) + ')</span>')
+                : '<span style="background:rgba(245,158,11,0.22);color:#fde047;border:1px solid #facc15;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;">⏳ รอจัดเก็บ</span>';
+              const quickActionBtn = qrStr
+                ? (effLoc
+                    ? ('<button type="button" class="btn btn-sm btn-primary" data-rcv-act="master" data-qr="' + esc(qrStr) + '" style="min-height:28px;padding:2px 9px;font-size:11px;font-weight:800;flex:0 0 auto;">🏷️ เปิด Master QR</button>')
+                    : ('<button type="button" class="btn btn-sm btn-warning" data-rcv-act="putaway" data-qr="' + esc(qrStr) + '" style="min-height:28px;padding:2px 9px;font-size:11px;font-weight:800;flex:0 0 auto;color:#0f172a;">📍 จัดเก็บเลย</button>'))
+                : '';
+
               return '<div class="recent-rcv-item">' +
                 '<div class="recent-rcv-top">' +
-                  '<span style="font-weight:800;color:#7dd3fc;">' + esc(it.Pallet_QR || '-') + '</span>' +
-                  '<span style="color:#94a3b8;font-size:10.5px;">' + esc(timePart) + '</span>' +
+                  '<span style="font-weight:800;color:#7dd3fc;">' + esc(qrStr || '-') + '</span>' +
+                  '<span style="color:#cbd5e1;font-size:10.5px;font-weight:700;">🕒 ' + esc(timePart) + '</span>' +
                 '</div>' +
                 '<div style="color:#e2e8f0;margin-top:2px;">' +
                   '<b>' + esc(it.SKU || '-') + '</b> · <span style="color:#4ade80;font-weight:700;">' + qtyTxt + '</span>' +
                 '</div>' +
-                '<div style="color:#94a3b8;font-size:10.5px;margin-top:2px;">' +
-                  '📍 ' + locTxt + ' · 👤 ' + esc(it.Operator_Name || '-') +
-                  (it.Scan_Mode ? (' · ' + esc(it.Scan_Mode)) : '') +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;">' +
+                  '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
+                    statusBadge +
+                    '<span style="color:#94a3b8;font-size:10px;">👤 ' + esc(it.Operator_Name || '-') + '</span>' +
+                  '</div>' +
+                  quickActionBtn +
                 '</div>' +
               '</div>';
             }).join('');
@@ -5513,6 +5567,27 @@
           if (reloadBtn) reloadBtn.disabled = false;
         }
       }
+
+      document.getElementById('recent-rcv-list').addEventListener('click', function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-rcv-act]') : null;
+        if (!btn) return;
+        const act = btn.getAttribute('data-rcv-act');
+        const qr = String(btn.getAttribute('data-qr') || '').trim();
+        if (!qr) return;
+        const card = document.getElementById('recent-receive-card');
+        if (card) card.style.display = 'none';
+        if (act === 'putaway') {
+          if (scanMode === 'putaway') {
+            lookupCode(qr);
+          } else {
+            setMobScanMode('master', false);
+            handleMobMasterQrScan(qr);
+          }
+        } else if (act === 'master') {
+          setMobScanMode('master', false);
+          handleMobMasterQrScan(qr);
+        }
+      });
 
       document.getElementById('btn-toggle-recent-rcv').addEventListener('click', function () {
         const card = document.getElementById('recent-receive-card');
