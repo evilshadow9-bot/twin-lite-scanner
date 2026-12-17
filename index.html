@@ -4623,20 +4623,11 @@
         if (!locId) { setStatus('กรุณาเลือกพิกัด (Location_ID) ที่ต้องการจัดเก็บ', 'err'); return; }
         const btn = document.getElementById('btn-pa-confirm');
         btn.disabled = true;
-        try {
-          const res = await postGas('assignPalletLocation', {
-            data: {
-              palletQr: selectedPutawayPallet.Pallet_QR,
-              locationId: locId,
-              slot: slot
-            }
-          });
-          if (!res || !res.ok) throw new Error((res && res.error) || 'ระบุพิกัดไม่สำเร็จ');
+        const pal = selectedPutawayPallet;
+        const doneQr = pal.Pallet_QR;
+
+        const finishPutawaySuccess = function (updatedPal, directMs) {
           beep(1240, 160);
-          const doneQr = selectedPutawayPallet.Pallet_QR;
-          const updatedPal = (res.data && res.data.pallet)
-            ? res.data.pallet
-            : Object.assign({}, selectedPutawayPallet, { Location_ID: locId, Slot: slot });
           applyMobPalletDelta(updatedPal, '');
           clearPutawayLockedFields();
           const manualInp = document.getElementById('m-manual-code');
@@ -4653,9 +4644,67 @@
             document.getElementById('putaway-card').style.display = 'none';
             renderInstantPalletCard(doneQr);
           }
-          setStatus('จัดเก็บพาเลท ' + doneQr + ' เข้าพิกัด ' + locId + ' (P' + slot + ') เรียบร้อย! สแกนพาเลทถัดไปได้เลย', 'ok');
-          connectWaves(false);
+          const speedTag = directMs > 0 ? ('⚡ ' + directMs + ' ms · ') : '';
+          setStatus(speedTag + 'จัดเก็บพาเลท ' + doneQr + ' เข้าพิกัด ' + locId + ' (P' + slot + ') เรียบร้อย! สแกนพาเลทถัดไปได้เลย', 'ok');
+          if (directMs <= 0) connectWaves(false);
           setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+        };
+
+        try {
+          if (isDirectSupabaseReady()) {
+            try {
+              const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
+                p_pin: directSupaCfg.pin,
+                p_operator_name: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live'),
+                p_operator_email: '',
+                p_scan_mode: 'BT-A500-PUTAWAY-DIRECT',
+                p_items: [{
+                  pallet_qr: doneQr,
+                  sale_order: String(pal.Sale_Order || ''),
+                  job_id: String(pal.Job_ID || ''),
+                  sku: String(pal.SKU || ''),
+                  product_name: String(pal.Product_Name || pal.SKU || ''),
+                  qty_per_carton: Number(pal.Qty_Per_Carton) || 0,
+                  carton_count: Number(pal.Carton_Count) || 0,
+                  total_cartons: Number(pal.Total_Cartons) || 0,
+                  packing_range: String(pal.Packing_Range || ''),
+                  total_qty: Number(pal.Qty_OnHand) || 0,
+                  qty_onhand: Number(pal.Qty_OnHand) || 0,
+                  location_id: locId,
+                  slot: slot,
+                  lot_no: String(pal.Lot_No || ''),
+                  leader: String(pal.Leader || ''),
+                  unit: String(pal.Unit || 'ชิ้น'),
+                  note: 'PUTAWAY_DIRECT ' + locId + ' P' + slot
+                }]
+              });
+              const updatedPal = Object.assign({}, pal, {
+                Location_ID: locId,
+                Slot: slot,
+                Status: String(pal.Status || '').trim() === 'คืนพาเลท' ? 'คืนพาเลท' : 'IN_STOCK',
+                Updated_At: new Date().toISOString().slice(0, 19).replace('T', ' ')
+              });
+              scheduleSupaToSheetPull();
+              finishPutawaySuccess(updatedPal, rpcRes.ms || 1);
+              return;
+            } catch (directErr) {
+              if (directErr && directErr.isAuthOrPin) throw directErr;
+              // fallback ไป GAS อัตโนมัติเมื่อ Direct ล้มเหลว
+            }
+          }
+
+          const res = await postGas('assignPalletLocation', {
+            data: {
+              palletQr: doneQr,
+              locationId: locId,
+              slot: slot
+            }
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'ระบุพิกัดไม่สำเร็จ');
+          const updatedPal = (res.data && res.data.pallet)
+            ? res.data.pallet
+            : Object.assign({}, pal, { Location_ID: locId, Slot: slot, Status: String(pal.Status || '').trim() === 'คืนพาเลท' ? 'คืนพาเลท' : 'IN_STOCK' });
+          finishPutawaySuccess(updatedPal, 0);
         } catch (e) {
           beep(240, 220);
           setStatus('ระบุพิกัดไม่สำเร็จ: ' + e.message, 'err');
@@ -5374,6 +5423,7 @@
       });
 
       bindMobMasterCardEvents();
+      populateMobPutawayLocationSelect();
       loadDirectSupaCfg();
       applyBtA500Mode(detectInitialBtA500Mode(), false);
       loadScanQueueFromStorage();
