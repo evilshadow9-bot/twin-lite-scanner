@@ -777,14 +777,6 @@
           <option value="pick">⚡ ยิงรัว: หยิบลงตะกร้า</option>
           <option value="check">⚡ ยิงรัว: เช็คสต็อก</option>
         </select>
-        <select id="batch-target-loc" style="display:none;flex:1.2;min-width:110px;border-color:#fbbf24;">
-          <option value="">-- พิกัดปลายทาง --</option>
-        </select>
-        <select id="batch-target-slot" style="display:none;flex:0.7;min-width:74px;border-color:#fbbf24;">
-          <option value="">ช่อง Auto</option>
-          <option value="1">P1 ซ้าย</option>
-          <option value="2">P2 ขวา</option>
-        </select>
         <input id="batch-basket-no" type="number" min="1" max="99" placeholder="ตะกร้า#" style="display:none;flex:0.7;min-width:68px;border-color:#38bdf8;">
         <input id="batch-default-qty" type="number" min="0" placeholder="ชิ้น(0=เต็ม)" style="display:none;flex:0.9;min-width:82px;border-color:#38bdf8;">
       </div>
@@ -2197,16 +2189,7 @@
       }
 
       function populateBatchLocationSelect() {
-        const sel = document.getElementById('batch-target-loc');
-        if (!sel) return;
-        const prev = sel.value;
-        const opts = (cachedLocations || []).map(function (l) {
-          return '<option value="' + esc(l.Location_ID) + '">' + esc(l.Location_ID) + '</option>';
-        }).join('');
-        sel.innerHTML = '<option value="">-- พิกัดปลายทาง --</option>' + opts;
-        if (prev && (cachedLocations || []).some(function (l) { return l.Location_ID === prev; })) {
-          sel.value = prev;
-        }
+        // ใช้ช่องเลือกพิกัด (pa-loc) และช่องพาเลท (pa-slot) ในการ์ด จัดเก็บเข้าพิกัด (Put-Away) ด้านล่างแทนเพื่อไม่ให้ซ้ำซ้อน
       }
 
       let supaPullTimer = null;
@@ -2601,12 +2584,8 @@
       function updateBatchOptionInputsVisibility() {
         const modeSel = document.getElementById('batch-action-mode');
         const act = modeSel ? modeSel.value : 'receive';
-        const locSel = document.getElementById('batch-target-loc');
-        const slotSel = document.getElementById('batch-target-slot');
         const bskInp = document.getElementById('batch-basket-no');
         const qtyInp = document.getElementById('batch-default-qty');
-        if (locSel) locSel.style.display = act === 'putaway' ? 'block' : 'none';
-        if (slotSel) slotSel.style.display = act === 'putaway' ? 'block' : 'none';
         if (bskInp) bskInp.style.display = act === 'pick' ? 'block' : 'none';
         if (qtyInp) qtyInp.style.display = (act === 'pick') ? 'block' : 'none';
       }
@@ -2717,10 +2696,10 @@
         }
 
         if (actMode === 'putaway') {
-          const targetLoc = document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '';
+          const targetLoc = document.getElementById('pa-loc') ? document.getElementById('pa-loc').value.trim() : '';
           if (!targetLoc) {
             playBatchWarnBeep();
-            setStatus('กรุณาเลือก "พิกัดปลายทาง" ด้านบนก่อนยิงรัวจัดเก็บ', 'err');
+            setStatus('กรุณาเลือก "พิกัด (Location_ID)" ในกล่องจัดเก็บเข้าพิกัดด้านล่างก่อนยิงรัวจัดเก็บ', 'err');
             return;
           }
         }
@@ -2753,8 +2732,8 @@
 
         // Optimistic Local Cache Update (< 0.05 วิ) อัปเดต RAM ทันทีก่อนส่งพื้นหลัง
         if (actMode === 'putaway' && cachedHit && cachedHit.Pallet_QR) {
-          const optLoc = document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '';
-          const optSlot = document.getElementById('batch-target-slot') ? (document.getElementById('batch-target-slot').value.trim() || '1') : '1';
+          const optLoc = document.getElementById('pa-loc') ? document.getElementById('pa-loc').value.trim() : '';
+          const optSlot = document.getElementById('pa-slot') ? (document.getElementById('pa-slot').value.trim() || '1') : '1';
           if (optLoc) {
             applyMobPalletDelta(Object.assign({}, cachedHit, { Location_ID: optLoc, Slot: optSlot, Status: 'STORED' }), '');
           }
@@ -2791,14 +2770,18 @@
         const modeSel = document.getElementById('batch-action-mode');
         const actMode = modeSel ? modeSel.value : 'receive';
         const isReceiveBatch = (actMode === 'receive' || actMode === 'receive_kbf');
-        // โหมดรับเข้าลัง KBF บังคับไม่ส่ง Location_ID และ ช่องพาเลท เด็ดขาด
-        const targetLocation = isReceiveBatch ? '' : (document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '');
-        const targetSlot = isReceiveBatch ? '' : (document.getElementById('batch-target-slot') ? document.getElementById('batch-target-slot').value.trim() : '');
+        // โหมดรับเข้าลัง KBF บังคับไม่ส่ง Location_ID และ ช่องพาเลท เด็ดขาด / โหมด Put-Away ดึงค่าจากช่องด้านล่าง (pa-loc / pa-slot) โดยตรง
+        const targetLocation = (actMode === 'putaway')
+          ? (document.getElementById('pa-loc') ? document.getElementById('pa-loc').value.trim() : '')
+          : '';
+        const targetSlot = (actMode === 'putaway' && targetLocation)
+          ? (document.getElementById('pa-slot') ? document.getElementById('pa-slot').value.trim() : '')
+          : '';
         const basketNo = document.getElementById('batch-basket-no') ? document.getElementById('batch-basket-no').value.trim() : '';
         if (actMode === 'putaway' && !targetLocation) {
           if (!isAutoBg) {
             playBatchWarnBeep();
-            setStatus('กรุณาเลือกพิกัดปลายทางก่อนกดส่งทั้งหมด', 'err');
+            setStatus('กรุณาเลือกพิกัด (Location_ID) ในกล่อง จัดเก็บเข้าพิกัด ด้านล่างก่อนกดส่งทั้งหมด', 'err');
           }
           return;
         }
