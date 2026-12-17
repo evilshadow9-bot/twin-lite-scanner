@@ -185,6 +185,38 @@
       border-color: #fbbf24;
       color: #fff;
     }
+    .mode-tab.active-count {
+      background: #0d9488;
+      border-color: #2dd4bf;
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.55);
+    }
+    .mob-count-card {
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1.5px solid #14b8a6;
+    }
+    .mob-count-sys {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(20, 184, 166, 0.16);
+      border: 1px solid #14b8a6;
+      color: #99f6e4;
+      font-size: 13.5px;
+      font-weight: 900;
+      text-align: center;
+    }
+    .mob-count-var {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      text-align: center;
+    }
     .mob-master-stepper {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -793,6 +825,7 @@
       <button type="button" class="mode-tab" id="tab-mode-pick">หยิบพาเลท</button>
       <button type="button" class="mode-tab" id="tab-mode-receive">รับเข้ารอจัดเก็บ</button>
       <button type="button" class="mode-tab" id="tab-mode-putaway">จัดเก็บเข้าพิกัด</button>
+      <button type="button" class="mode-tab" id="tab-mode-count" style="grid-column:span 2;">📋 ตรวจนับสต็อก (Count)</button>
     </div>
     <div class="status" id="status-msg">กำลังเชื่อมต่อข้อมูลคลัง...</div>
     <div class="cache-sync-bar" id="cache-sync-bar">
@@ -888,6 +921,43 @@
         <div class="mob-master-step" data-mstep="4">4.เบิกออก</div>
       </div>
       <div class="mob-master-card" id="mob-master-card" style="display:none;"></div>
+    </div>
+
+    <!-- 📋 Cycle Count / Stock Count Mode for BT-A500 (320x480) -->
+    <div id="mob-count-wrap" style="display:none;">
+      <div class="mob-count-card" id="mob-count-card" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <div id="mc-qr" style="font-size:15px;font-weight:900;color:#5eead4;word-break:break-all;">-</div>
+            <div id="mc-meta" style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">-</div>
+          </div>
+          <span id="mc-loc-pill" class="pill pill-a">-</span>
+        </div>
+        <div class="mob-count-sys" id="mc-sys-box">ระบบ: 0 ชิ้น</div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-success btn-xl" id="btn-mc-match-now" style="min-height:48px;font-size:14px;">✅ ยอดตรง (บันทึกเลย)</button>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #334155;">
+          <div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:4px;">หรือกรอกยอดนับได้จริง (กรณีขาด/เกิน):</div>
+          <div style="display:flex;gap:5px;">
+            <div style="flex:1;">
+              <label class="lbl" style="margin-top:0;">ลังจริง</label>
+              <input id="mc-actual-cartons" type="number" inputmode="numeric" min="0" placeholder="ลัง" style="text-align:center;font-weight:800;">
+            </div>
+            <div style="flex:1.2;">
+              <label class="lbl" style="margin-top:0;">ชิ้นจริง</label>
+              <input id="mc-actual-qty" type="number" inputmode="numeric" min="0" placeholder="ชิ้น" style="text-align:center;font-weight:800;">
+            </div>
+          </div>
+          <div class="mob-count-var" id="mc-var-box" style="background:rgba(22,163,74,0.2);color:#86efac;border:1px solid #22c55e;">✅ ยอดตรง (0)</div>
+          <input id="mc-reason" placeholder="เหตุผลผลต่าง (ถ้ามี เช่น ขาด 1 ลัง / ชำรุด)" autocomplete="off" style="margin-top:6px;">
+          <div class="btn-row" style="margin-top:6px;">
+            <button type="button" class="btn btn-primary" id="btn-mc-submit" style="min-height:44px;font-weight:800;">💾 บันทึกผลตรวจนับ</button>
+            <button type="button" class="btn btn-slate" id="btn-mc-clear" style="flex:0 0 auto;min-width:62px;min-height:44px;">ล้าง</button>
+          </div>
+        </div>
+      </div>
+      <div id="mc-last-log" style="margin-top:6px;font-size:11.5px;color:#94a3b8;"></div>
     </div>
 
     <div id="m-pallet-result"></div>
@@ -3664,6 +3734,11 @@
           return;
         }
 
+        if (scanMode === 'count') {
+          await handleMobCycleCountScan(clean);
+          return;
+        }
+
         if (scanMode === 'putaway') {
           let matchedPa = findExistingPalletForPutaway(clean);
           if (!matchedPa) {
@@ -4993,14 +5068,170 @@
         }
       });
 
+      /* ===== 📋 โหมดตรวจนับสต็อก (Cycle Count) สำหรับ KEYENCE BT-A500 ===== */
+      let mobCountPallet = null;
+      let mobCountTodayDone = 0;
+
+      function updateMobCountVarianceUI() {
+        const box = document.getElementById('mc-var-box');
+        if (!mobCountPallet || !box) return;
+        const sysQty = Number(mobCountPallet.Qty_OnHand) || 0;
+        const unit = String(mobCountPallet.Unit || 'ชิ้น');
+        const actQty = Math.max(0, Number(document.getElementById('mc-actual-qty').value) || 0);
+        const diff = actQty - sysQty;
+        if (diff === 0) {
+          box.style.background = 'rgba(22,163,74,0.22)';
+          box.style.color = '#86efac';
+          box.style.border = '1px solid #22c55e';
+          box.textContent = '✅ ยอดตรงกับระบบ (ผลต่าง 0 ' + unit + ')';
+        } else if (diff < 0) {
+          box.style.background = 'rgba(220,38,38,0.22)';
+          box.style.color = '#fca5a5';
+          box.style.border = '1px solid #ef4444';
+          box.textContent = '🔴 ขาด ' + diff.toLocaleString('th-TH') + ' ' + unit + ' (รออนุมัติ)';
+        } else {
+          box.style.background = 'rgba(245,158,11,0.22)';
+          box.style.color = '#fde68a';
+          box.style.border = '1px solid #f59e0b';
+          box.textContent = '🟠 เกิน +' + diff.toLocaleString('th-TH') + ' ' + unit + ' (รออนุมัติ)';
+        }
+      }
+
+      function renderMobCountCard(p) {
+        const card = document.getElementById('mob-count-card');
+        if (!card) return;
+        if (!p) {
+          mobCountPallet = null;
+          card.style.display = 'none';
+          return;
+        }
+        mobCountPallet = p;
+        const sysQty = Number(p.Qty_OnHand) || 0;
+        const qpc = Number(p.Qty_Per_Carton) || 0;
+        const sysCtn = Number(p.Carton_Count) || (qpc > 0 ? Math.round(sysQty / qpc) : 0);
+        const unit = String(p.Unit || 'ชิ้น');
+        const locStr = String(p.Location_ID || '').trim();
+        const slotStr = locStr ? ('P' + (String(p.Slot || '1') === '2' ? '2' : '1')) : '';
+
+        document.getElementById('mc-qr').textContent = p.Pallet_QR || '-';
+        document.getElementById('mc-meta').textContent = (p.SKU || '-') + (p.Product_Name && p.Product_Name !== p.SKU ? (' — ' + p.Product_Name) : '') + (qpc > 0 ? (' · ' + qpc + '/ลัง') : '');
+        const locPill = document.getElementById('mc-loc-pill');
+        if (locPill) locPill.textContent = locStr ? (locStr + ' ' + slotStr) : 'รอจัดเก็บ';
+        document.getElementById('mc-sys-box').textContent =
+          'ระบบ: ' + (sysCtn > 0 ? (sysCtn.toLocaleString('th-TH') + ' ลัง / ') : '') + sysQty.toLocaleString('th-TH') + ' ' + unit;
+        document.getElementById('mc-actual-cartons').value = sysCtn > 0 ? String(sysCtn) : '';
+        document.getElementById('mc-actual-qty').value = String(sysQty);
+        document.getElementById('mc-reason').value = '';
+        updateMobCountVarianceUI();
+        card.style.display = 'block';
+      }
+
+      async function handleMobCycleCountScan(clean) {
+        const parsed = parseMasterQrPayload(clean);
+        const targetQr = (parsed && parsed.palletQr) ? parsed.palletQr : (parsed ? parsed.code : clean);
+        let pal = findExistingPalletForPutaway(targetQr) || palletCacheMap.get(String(targetQr).toUpperCase()) || null;
+
+        if (pal) {
+          beep(980, 90);
+          renderMobCountCard(pal);
+          setStatus('📋 พบ ' + pal.Pallet_QR + ' — แตะ "✅ ยอดตรง" หรือกรอกยอดจริงแล้วบันทึก', 'ok');
+        }
+        if (isDirectSupabaseReady() && targetQr) {
+          try {
+            const rpcRes = await callSupabaseRpc('rpc_fast_lookup_pallet', { p_pin: directSupaCfg.pin, p_qr: targetQr });
+            const fresh = normalizeDirectSupaPallet(rpcRes.data);
+            if (fresh) {
+              applyMobPalletDelta(fresh, '');
+              pal = fresh;
+              renderMobCountCard(fresh);
+              setStatus('⚡ ' + rpcRes.ms + ' ms · พบ ' + fresh.Pallet_QR + ' — แตะ "✅ ยอดตรง" หรือกรอกยอดจริง', 'ok');
+            }
+          } catch (e) {}
+        }
+        if (!pal) {
+          beep(260, 180);
+          renderMobCountCard(null);
+          setStatus('ไม่พบพาเลท "' + targetQr + '" ในแคช — กด 🔄 ซิงค์ เพื่อดึงข้อมูลล่าสุด', 'err');
+        }
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+      }
+
+      async function submitMobCycleCount(forceMatch) {
+        if (!mobCountPallet) { setStatus('กรุณาสแกน Master QR พาเลทก่อนตรวจนับ', 'err'); return; }
+        const p = mobCountPallet;
+        const sysQty = Number(p.Qty_OnHand) || 0;
+        const qpc = Number(p.Qty_Per_Carton) || 0;
+        const sysCtn = Number(p.Carton_Count) || (qpc > 0 ? Math.round(sysQty / qpc) : 0);
+        const actQty = forceMatch ? sysQty : Math.max(0, Number(document.getElementById('mc-actual-qty').value) || 0);
+        const rawCtn = document.getElementById('mc-actual-cartons').value;
+        const actCtn = forceMatch
+          ? sysCtn
+          : (rawCtn !== '' ? Math.max(0, Math.floor(Number(rawCtn) || 0)) : (qpc > 0 ? Math.round(actQty / qpc) : 0));
+        const reason = forceMatch ? 'ตรวจนับยอดตรง (BT-A500)' : document.getElementById('mc-reason').value.trim();
+
+        const b1 = document.getElementById('btn-mc-match-now');
+        const b2 = document.getElementById('btn-mc-submit');
+        if (b1) b1.disabled = true;
+        if (b2) b2.disabled = true;
+        setStatus('กำลังบันทึกผลตรวจนับ ' + p.Pallet_QR + '...');
+        try {
+          const res = await postGas('submitCycleCount', {
+            data: {
+              palletQr: p.Pallet_QR,
+              actualQty: actQty,
+              actualCartons: actCtn,
+              reason: reason,
+              operatorName: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live')
+            }
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'บันทึกผลตรวจนับไม่สำเร็จ');
+          mobCountTodayDone++;
+          const diff = actQty - sysQty;
+          beep(diff === 0 ? 1280 : 880, 120);
+          const msg = diff === 0
+            ? ('✅ นับตรง! ' + p.Pallet_QR + ' (' + actQty.toLocaleString('th-TH') + ' ชิ้น) — ยิงพาเลทถัดไปได้เลย')
+            : ('📋 บันทึกผลต่าง ' + p.Pallet_QR + ' (' + (diff > 0 ? '+' : '') + diff + ' ชิ้น · รออนุมัติ) — ยิงพาเลทถัดไปได้เลย');
+          setStatus(msg, 'ok');
+          const lastLog = document.getElementById('mc-last-log');
+          if (lastLog) lastLog.textContent = 'นับเสร็จรอบนี้แล้ว ' + mobCountTodayDone + ' พาเลท · ล่าสุด: ' + p.Pallet_QR + (diff === 0 ? ' (ตรง)' : (' (ผลต่าง ' + (diff > 0 ? '+' : '') + diff + ')'));
+          renderMobCountCard(null);
+        } catch (err) {
+          beep(240, 220);
+          setStatus('บันทึกตรวจนับไม่สำเร็จ: ' + err.message, 'err');
+        } finally {
+          if (b1) b1.disabled = false;
+          if (b2) b2.disabled = false;
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+        }
+      }
+
+      document.getElementById('mc-actual-cartons').addEventListener('input', function () {
+        if (!mobCountPallet) return;
+        const qpc = Number(mobCountPallet.Qty_Per_Carton) || 0;
+        const ctn = Math.max(0, Math.floor(Number(document.getElementById('mc-actual-cartons').value) || 0));
+        if (qpc > 0) document.getElementById('mc-actual-qty').value = String(ctn * qpc);
+        updateMobCountVarianceUI();
+      });
+      document.getElementById('mc-actual-qty').addEventListener('input', updateMobCountVarianceUI);
+      document.getElementById('btn-mc-match-now').addEventListener('click', function () { submitMobCycleCount(true); });
+      document.getElementById('btn-mc-submit').addEventListener('click', function () { submitMobCycleCount(false); });
+      document.getElementById('btn-mc-clear').addEventListener('click', function () {
+        renderMobCountCard(null);
+        setStatus('ล้างแล้ว — กดปุ่ม SCAN ยิง Master QR เพื่อตรวจนับพาเลทถัดไป');
+        setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
+      });
+
       function setMobScanMode(mode, lockTabs) {
-        scanMode = (mode === 'master') ? 'master' : ((mode === 'receive' || mode === 'kbf') ? 'receive' : (mode === 'putaway' ? 'putaway' : 'pick'));
+        scanMode = (mode === 'master') ? 'master' : ((mode === 'count') ? 'count' : ((mode === 'receive' || mode === 'kbf') ? 'receive' : (mode === 'putaway' ? 'putaway' : 'pick')));
         const isMaster = scanMode === 'master';
+        const isCount = scanMode === 'count';
         const isRecv = scanMode === 'receive';
         const isPutaway = scanMode === 'putaway';
         const mTab = document.getElementById('tab-mode-master');
         if (mTab) mTab.classList.toggle('active-master', isMaster);
-        document.getElementById('tab-mode-pick').classList.toggle('active', !isMaster && !isRecv && !isPutaway);
+        const cTab = document.getElementById('tab-mode-count');
+        if (cTab) cTab.classList.toggle('active-count', isCount);
+        document.getElementById('tab-mode-pick').classList.toggle('active', !isMaster && !isCount && !isRecv && !isPutaway);
         document.getElementById('tab-mode-receive').classList.toggle('active', isRecv);
         const paTab = document.getElementById('tab-mode-putaway');
         if (paTab) paTab.classList.toggle('active-putaway', isPutaway);
@@ -5009,30 +5240,37 @@
           tabsEl.style.display = 'none';
         }
         const waveWrap = document.getElementById('wave-select-wrap');
-        if (waveWrap) waveWrap.style.display = (isRecv || isPutaway || isMaster) ? 'none' : 'block';
+        if (waveWrap) waveWrap.style.display = (isRecv || isPutaway || isMaster || isCount) ? 'none' : 'block';
         const titleEl = document.getElementById('mob-header-title');
         const subEl = document.getElementById('mob-header-sub');
         const swBtn = document.getElementById('btn-switch-mode');
         const manualInp = document.getElementById('m-manual-code');
-        if (titleEl) titleEl.textContent = isMaster ? '🏷️ Master QR (4 ขั้นอัตโนมัติ)' : (isPutaway ? 'จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'สแกน QR ลังผลิต KBF รับเข้า (รอจัดเก็บ)' : 'Twin Lite — Scanner QR'));
-        if (subEl) subEl.textContent = isMaster ? 'ยิงรหัสเดียวจบ 4 ขั้น: รับเข้า → จัดเก็บ → ย้ายพิกัด → เบิกจ่าย' : (isPutaway ? 'แยกจากรับเข้ารอจัดเก็บ · ดึงข้อมูลเดิมมาใส่พิกัด & ช่องพาเลท (ข้อมูลอื่นล็อกไว้)' : (isRecv ? 'รับเข้าเป็นรอจัดเก็บ · กัน containerId ซ้ำอัตโนมัติ' : 'สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)'));
+        if (titleEl) titleEl.textContent = isCount ? '📋 ตรวจนับสต็อก (Count)' : (isMaster ? '🏷️ Master QR (4 ขั้นอัตโนมัติ)' : (isPutaway ? 'จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'สแกน QR ลังผลิต KBF รับเข้า (รอจัดเก็บ)' : 'Twin Lite — Scanner QR')));
+        if (subEl) subEl.textContent = isCount ? 'ยิง Master QR → เทียบยอดระบบทันที → กด "ยอดตรง" หรือกรอกผลต่าง' : (isMaster ? 'ยิงรหัสเดียวจบ 4 ขั้น: รับเข้า → จัดเก็บ → ย้ายพิกัด → เบิกจ่าย' : (isPutaway ? 'แยกจากรับเข้ารอจัดเก็บ · ดึงข้อมูลเดิมมาใส่พิกัด & ช่องพาเลท (ข้อมูลอื่นล็อกไว้)' : (isRecv ? 'รับเข้าเป็นรอจัดเก็บ · กัน containerId ซ้ำอัตโนมัติ' : 'สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)')));
         if (swBtn) {
-          swBtn.style.display = (isPutaway || isMaster) ? 'none' : 'inline-flex';
+          swBtn.style.display = (isPutaway || isMaster || isCount) ? 'none' : 'inline-flex';
           swBtn.textContent = isRecv ? 'หยิบพาเลท' : 'รับเข้า KBF';
         }
-        if (manualInp) manualInp.placeholder = isMaster ? 'กด SCAN ยิง Master QR / QR พิกัด / QR ลัง KBF' : (isPutaway ? 'ยิงสแกน / พิมพ์ Pallet QR หรือ QR ลัง KBF ที่รับเข้าแล้ว' : (isRecv ? 'ยิงสแกน / วาง JSON QR ลังผลิต KBF (สะสมทีละลัง)' : 'ยิงสแกน / พิมพ์รหัส Pallet QR, SKU, พิกัด'));
-        document.title = isMaster ? 'Twin Lite — Master QR 4 ขั้น' : (isPutaway ? 'Twin Lite — จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'Twin Lite — รับเข้าลังผลิต KBF (รอจัดเก็บ)' : 'Twin Lite — Mobile Scanner QR'));
+        if (manualInp) manualInp.placeholder = isCount ? 'กด SCAN ยิง Master QR เพื่อเทียบยอดระบบ' : (isMaster ? 'กด SCAN ยิง Master QR / QR พิกัด / QR ลัง KBF' : (isPutaway ? 'ยิงสแกน / พิมพ์ Pallet QR หรือ QR ลัง KBF ที่รับเข้าแล้ว' : (isRecv ? 'ยิงสแกน / วาง JSON QR ลังผลิต KBF (สะสมทีละลัง)' : 'ยิงสแกน / พิมพ์รหัส Pallet QR, SKU, พิกัด')));
+        document.title = isCount ? 'Twin Lite — ตรวจนับสต็อก (Count)' : (isMaster ? 'Twin Lite — Master QR 4 ขั้น' : (isPutaway ? 'Twin Lite — จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'Twin Lite — รับเข้าลังผลิต KBF (รอจัดเก็บ)' : 'Twin Lite — Mobile Scanner QR')));
 
         const masterWrap = document.getElementById('mob-master-wrap');
         if (masterWrap) masterWrap.style.display = isMaster ? 'block' : 'none';
+        const countWrap = document.getElementById('mob-count-wrap');
+        if (countWrap) countWrap.style.display = isCount ? 'block' : 'none';
         document.getElementById('kbf-receive-card').style.display = isRecv ? 'block' : 'none';
         document.getElementById('putaway-card').style.display = isPutaway ? 'block' : 'none';
         const mainBasketBtn = document.getElementById('btn-main-open-basket');
         if (mainBasketBtn && mainBasketBtn.parentNode) {
-          mainBasketBtn.parentNode.style.display = (isRecv || isPutaway || isMaster) ? 'none' : 'flex';
+          mainBasketBtn.parentNode.style.display = (isRecv || isPutaway || isMaster || isCount) ? 'none' : 'flex';
         }
-        palletResultEl.style.display = (isRecv || isPutaway || isMaster) ? 'none' : 'block';
-        if (isMaster) {
+        palletResultEl.style.display = (isRecv || isPutaway || isMaster || isCount) ? 'none' : 'block';
+        if (isCount) {
+          document.getElementById('confirm-card').style.display = 'none';
+          document.getElementById('quick-basket-card').style.display = 'none';
+          document.getElementById('issue-cartons-card').style.display = 'none';
+          setStatus('📋 โหมดตรวจนับสต็อก — กดปุ่ม SCAN ยิง Master QR เพื่อเทียบยอดในระบบทันที', 'ok');
+        } else if (isMaster) {
           document.getElementById('confirm-card').style.display = 'none';
           document.getElementById('quick-basket-card').style.display = 'none';
           document.getElementById('issue-cartons-card').style.display = 'none';
@@ -5064,6 +5302,7 @@
         setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 80);
       }
       document.getElementById('tab-mode-master').addEventListener('click', function () { setMobScanMode('master', false); });
+      document.getElementById('tab-mode-count').addEventListener('click', function () { setMobScanMode('count', false); });
       document.getElementById('tab-mode-pick').addEventListener('click', function () { setMobScanMode('pick', false); });
       document.getElementById('tab-mode-receive').addEventListener('click', function () { setMobScanMode('receive', false); });
       document.getElementById('tab-mode-putaway').addEventListener('click', function () { setMobScanMode('putaway', false); });
@@ -5434,6 +5673,8 @@
       const autoStartReturnCam = !IS_GAS_HOST && !btA500Mode && (params.get('returnTo') || '').trim().toLowerCase() === 'opener';
       if (urlMode === 'master') {
         setMobScanMode('master', false);
+      } else if (urlMode === 'count' || urlMode === 'cycle') {
+        setMobScanMode('count', false);
       } else if (urlMode === 'putaway') {
         setMobScanMode('putaway', true);
         if (!IS_GAS_HOST && !btA500Mode) {
