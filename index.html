@@ -1784,6 +1784,7 @@
                 Status: 'WAITING_PUTAWAY'
               };
               applyMobPalletDelta(palNorm, '');
+              scheduleSupaToSheetPull();
               const pill = document.getElementById('m-kbf-count-pill');
               if (pill) pill.textContent = '⚡ บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง';
               beep(1280, 90);
@@ -2203,6 +2204,58 @@
         }
       }
 
+      let supaPullTimer = null;
+      let supaPullInFlight = false;
+      function scheduleSupaToSheetPull() {
+        if (!isDirectSupabaseReady()) return;
+        if (supaPullTimer) clearTimeout(supaPullTimer);
+        supaPullTimer = setTimeout(function () {
+          supaPullTimer = null;
+          if (supaPullInFlight) return;
+          supaPullInFlight = true;
+          postGas('syncSupabaseToSheet', {}).catch(function () {}).finally(function () {
+            supaPullInFlight = false;
+          });
+        }, 1800);
+      }
+
+      function normalizeDirectBootstrapData(rawData) {
+        const d = rawData && typeof rawData === 'object' ? rawData : {};
+        const pick = function (obj, keys) {
+          for (let i = 0; i < keys.length; i++) {
+            const v = obj[keys[i]];
+            if (v !== undefined && v !== null) return v;
+          }
+          return '';
+        };
+        const pallets = (Array.isArray(d.pallets) ? d.pallets : []).map(function (p) {
+          return normalizeDirectSupaPallet(p);
+        }).filter(function (p) {
+          return p && (Number(p.Qty_OnHand) || 0) > 0;
+        });
+        const locations = (Array.isArray(d.locations) ? d.locations : []).map(function (l) {
+          return {
+            Location_ID: String(pick(l, ['Location_ID', 'location_id'])).trim(),
+            Zone: String(pick(l, ['Zone', 'zone'])).trim(),
+            Aisle: String(pick(l, ['Aisle', 'aisle'])).trim(),
+            Rack: String(pick(l, ['Rack', 'rack'])).trim(),
+            Level: String(pick(l, ['Level', 'level'])).trim(),
+            Status: String(pick(l, ['Status', 'status']) || 'ACTIVE').trim()
+          };
+        }).filter(function (l) { return !!l.Location_ID; });
+        const waves = (Array.isArray(d.waves) ? d.waves : []).map(function (w) {
+          return {
+            Wave_ID: String(pick(w, ['Wave_ID', 'wave_id'])).trim(),
+            Wave_Name: String(pick(w, ['Wave_Name', 'wave_name'])).trim(),
+            Picker_Name: String(pick(w, ['Picker_Name', 'picker_name'])).trim(),
+            Order_Count: Number(pick(w, ['Order_Count', 'order_count'])) || 0,
+            Status: String(pick(w, ['Status', 'status']) || '').trim(),
+            Created_At: String(pick(w, ['Created_At', 'created_at'])).trim()
+          };
+        }).filter(function (w) { return !!w.Wave_ID; });
+        return { pallets: pallets, locations: locations, waves: waves };
+      }
+
       async function loadMobileCacheSnapshot(forceRefresh) {
         if (cacheSnapInFlight) return;
         cacheSnapInFlight = true;
@@ -2210,32 +2263,95 @@
         if (syncBtn) syncBtn.disabled = true;
         const t0 = Date.now();
         try {
-          const res = await postGas('getMobileCacheSnapshot', { force: !!forceRefresh });
-          if (!res || !res.ok || !res.data) throw new Error((res && res.error) || 'โหลดแคชไม่สำเร็จ');
-          const snapPals = Array.isArray(res.data.pallets) ? res.data.pallets : [];
-          const snapLocs = Array.isArray(res.data.locations) ? res.data.locations : [];
-          cachedPallets = snapPals;
-          if (snapLocs.length > 0) {
-            cachedLocations = snapLocs;
-            const locOptions = cachedLocations.map(function (l) {
-              return '<option value="' + esc(l.Location_ID) + '">' + esc(l.Location_ID) + '</option>';
-            }).join('');
-            const paLocSel = document.getElementById('pa-loc');
-            if (paLocSel && locOptions) {
-              const prevPa = paLocSel.value;
-              paLocSel.innerHTML = '<option value="">-- เลือกพิกัดที่จะจัดเก็บ --</option>' + locOptions;
-              if (prevPa && cachedLocations.some(function (l) { return l.Location_ID === prevPa; })) paLocSel.value = prevPa;
-            }
-            populateBatchLocationSelect();
+          // 1) ถ้ามีรายการค้างในคิว ให้ส่งขึ้นก่อนซิงค์
+          if (forceRefresh && Array.isArray(scanQueue) && scanQueue.length > 0 && !batchSending) {
+            await submitBatchQueue(true);
           }
+
+          let pullInfo = null;
+          let pullErrMsg = '';
+          let usedDirectBoot = false;
+
+          if (isDirectSupabaseReady()) {
+            if (forceRefresh) {
+              setStatus('กำลังซิงค์ข้อมูลจาก Supabase ลง Google Sheet & รีเฟรชแคช...');
+            }
+            const pullPromise = forceRefresh
+              ? postGas('syncSupabaseToSheet', {}).then(function (r) {
+                  if (r && r.ok) pullInfo = r.data || r;
+                  else pullErrMsg = (r && r.error) || 'ดึงลง Sheet ไม่สำเร็จ';
+                }).catch(function (err) {
+                  pullErrMsg = err && err.message ? err.message : String(err);
+                })
+              : Promise.resolve();
+
+            try {
+              const bootRes = await callSupabaseRpc('rpc_fast_bootstrap', { p_pin: directSupaCfg.pin });
+              const norm = normalizeDirectBootstrapData(bootRes.data);
+              cachedPallets = norm.pallets;
+              if (norm.locations.length > 0) {
+                cachedLocations = norm.locations;
+                const locOptions = cachedLocations.map(function (l) {
+                  return '<option value="' + esc(l.Location_ID) + '">' + esc(l.Location_ID) + '</option>';
+                }).join('');
+                const paLocSel = document.getElementById('pa-loc');
+                if (paLocSel && locOptions) {
+                  const prevPa = paLocSel.value;
+                  paLocSel.innerHTML = '<option value="">-- เลือกพิกัดที่จะจัดเก็บ --</option>' + locOptions;
+                  if (prevPa && cachedLocations.some(function (l) { return l.Location_ID === prevPa; })) paLocSel.value = prevPa;
+                }
+                populateBatchLocationSelect();
+              }
+              if (norm.waves.length > 0) cachedWaves = norm.waves;
+              usedDirectBoot = true;
+            } catch (eBoot) {
+              usedDirectBoot = false;
+            }
+
+            await pullPromise;
+          }
+
+          if (!usedDirectBoot) {
+            const res = await postGas('getMobileCacheSnapshot', { force: !!forceRefresh });
+            if (!res || !res.ok || !res.data) throw new Error((res && res.error) || 'โหลดแคชไม่สำเร็จ');
+            const snapPals = Array.isArray(res.data.pallets) ? res.data.pallets : [];
+            const snapLocs = Array.isArray(res.data.locations) ? res.data.locations : [];
+            cachedPallets = snapPals;
+            if (snapLocs.length > 0) {
+              cachedLocations = snapLocs;
+              const locOptions = cachedLocations.map(function (l) {
+                return '<option value="' + esc(l.Location_ID) + '">' + esc(l.Location_ID) + '</option>';
+              }).join('');
+              const paLocSel = document.getElementById('pa-loc');
+              if (paLocSel && locOptions) {
+                const prevPa = paLocSel.value;
+                paLocSel.innerHTML = '<option value="">-- เลือกพิกัดที่จะจัดเก็บ --</option>' + locOptions;
+                if (prevPa && cachedLocations.some(function (l) { return l.Location_ID === prevPa; })) paLocSel.value = prevPa;
+              }
+              populateBatchLocationSelect();
+            }
+          }
+
           rebuildPalletCacheMaps(cachedPallets, formatClockNow());
           persistMobLocalCache();
           refreshMobPutawayPalletOptions();
           const sec = ((Date.now() - t0) / 1000).toFixed(1);
-          updateCacheMetaLabel(sec + ' วิ');
+          updateCacheMetaLabel((usedDirectBoot ? '⚡ ' : '') + sec + ' วิ');
           if (forceRefresh) {
             beep(1080, 70);
-            showMobMiniToast('ซิงค์แคชล่าสุดแล้ว (' + palletCacheMap.size + ' พาเลท · ' + sec + ' วิ)');
+            if (pullErrMsg) {
+              setStatus('ซิงค์แคชแล้ว (' + palletCacheMap.size + ' พาเลท) แต่ดึงลง Sheet มีปัญหา: ' + pullErrMsg, 'err');
+            } else if (pullInfo) {
+              const hCnt = Number(pullInfo.syncedHistoryCount) || 0;
+              const pCnt = Number(pullInfo.syncedPalletCount) || 0;
+              const extra = (hCnt > 0 || pCnt > 0)
+                ? (' · ลง Sheet +' + hCnt + ' ประวัติ / อัปเดต ' + pCnt + ' พาเลท')
+                : ' · Sheet เป็นปัจจุบันแล้ว';
+              setStatus('ซิงค์ลงระบบแล้ว (' + palletCacheMap.size + ' พาเลท' + extra + ' · ' + sec + ' วิ)', 'ok');
+              showMobMiniToast('ซิงค์ลงระบบแล้ว (' + palletCacheMap.size + ' พาเลท' + extra + ')');
+            } else {
+              showMobMiniToast('ซิงค์แคชล่าสุดแล้ว (' + palletCacheMap.size + ' พาเลท · ' + sec + ' วิ)');
+            }
           }
         } catch (e) {
           if (forceRefresh) {
@@ -2322,19 +2438,38 @@
           if (cachedPallets.length === 0 || forceRefresh) {
             setStatus('กำลังโหลดข้อมูลคลังและรอบหยิบ...');
           }
-          const res = await postGas('bootstrap', { force: !!forceRefresh });
-          if (!res || !res.ok) throw new Error((res && res.error) || 'เชื่อมต่อไม่สำเร็จ');
-          const activeCnt = applyMobileBootstrap(res.data || {}, false);
+          let bootPayload = null;
+          let viaDirect = false;
+          if (isDirectSupabaseReady()) {
+            const pullBg = forceRefresh
+              ? postGas('syncSupabaseToSheet', {}).catch(function () {})
+              : Promise.resolve();
+            try {
+              const rpcBoot = await callSupabaseRpc('rpc_fast_bootstrap', { p_pin: directSupaCfg.pin });
+              bootPayload = normalizeDirectBootstrapData(rpcBoot.data);
+              viaDirect = true;
+            } catch (eDirectBoot) {
+              bootPayload = null;
+            }
+            if (forceRefresh) await pullBg;
+          }
+          if (!bootPayload) {
+            const res = await postGas('bootstrap', { force: !!forceRefresh });
+            if (!res || !res.ok) throw new Error((res && res.error) || 'เชื่อมต่อไม่สำเร็จ');
+            bootPayload = res.data || {};
+          }
+          const activeCnt = applyMobileBootstrap(bootPayload, false);
           const sec = ((Date.now() - t0) / 1000).toFixed(1);
           const pendingPaCnt = cachedPallets.filter(function (p) {
             return (Number(p.Qty_OnHand) || 0) > 0 && !String(p.Location_ID || '').trim();
           }).length;
+          const speedTag = viaDirect ? ('⚡ ' + sec + ' วิ') : (sec + ' วิ');
           setStatus(
             scanMode === 'putaway'
-              ? ('พร้อมสแกนจัดเก็บเข้าพิกัดแล้ว (รอจัดเก็บ ' + pendingPaCnt + ' พาเลท · ' + sec + ' วิ)')
+              ? ('พร้อมสแกนจัดเก็บเข้าพิกัดแล้ว (รอจัดเก็บ ' + pendingPaCnt + ' พาเลท · ' + speedTag + ')')
               : (scanMode === 'receive'
-                ? ('พร้อมสแกน QR ลังผลิต KBF แล้ว (' + cachedPallets.length + ' พาเลท · ' + sec + ' วิ)')
-                : ('พร้อมสแกนหยิบพาเลทแล้ว (' + cachedPallets.length + ' พาเลท · ' + activeCnt + ' รอบหยิบ · ' + sec + ' วิ)')),
+                ? ('พร้อมสแกน QR ลังผลิต KBF แล้ว (' + cachedPallets.length + ' พาเลท · ' + speedTag + ')')
+                : ('พร้อมสแกนหยิบพาเลทแล้ว (' + cachedPallets.length + ' พาเลท · ' + activeCnt + ' รอบหยิบ · ' + speedTag + ')')),
             'ok'
           );
         } catch (e) {
@@ -2708,6 +2843,7 @@
               updatedPallets: updPals,
               removedQrs: Array.isArray(d.removedQrs) ? d.removedQrs : []
             };
+            if (res.succeeded.length > 0) scheduleSupaToSheetPull();
           } else {
             const payloadItems = batchToSend.map(function (it) {
               return { qr: it.qr, qty: it.qty || 0, scannedAt: it.scannedAt || '' };
