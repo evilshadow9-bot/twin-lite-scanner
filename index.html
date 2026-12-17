@@ -1021,6 +1021,7 @@
       <div style="font-size:14px;font-weight:800;color:#7dd3fc;">รับเข้าพาเลทจาก QR ลังผลิต KBF</div>
       <span class="pill" id="m-kbf-count-pill">0 ลัง</span>
     </div>
+    <div id="m-kbf-so-progress-card" style="display:none;margin-top:8px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1.5px solid #38bdf8;"></div>
     <label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 10px;border-radius:9px;background:rgba(22,163,74,0.18);border:1px solid #4ade80;color:#bbf7d0;font-size:12.5px;font-weight:700;cursor:pointer;">
       <input type="checkbox" id="chk-m-kbf-auto-save" checked style="width:18px;height:18px;margin:0;flex:0 0 auto;">
       <span>สแกนแล้วบันทึกรอจัดเก็บอัตโนมัติทันที (ไม่ต้องกดหลายขั้น)</span>
@@ -1697,6 +1698,98 @@
         return { data: parsed, ms: ms };
       }
 
+      
+      function getMobCartonCompletionStatus(pal) {
+        const p = pal || {};
+        const tot = Number(p.Total_Cartons || p.total_cartons) || 0;
+        const cntRaw = Number(p.Carton_Count || p.carton_count) || 0;
+        const scannedStr = String(p.Scanned_Cartons || p.scanned_cartons || '').trim();
+        const rangeStr = String(p.Packing_Range || p.packing_range || '').trim();
+        const numSet = {};
+        if (scannedStr) {
+          scannedStr.split(',').forEach(function (x) {
+            const n = parseInt(String(x).trim(), 10);
+            if (!isNaN(n) && n > 0) numSet[n] = true;
+          });
+        } else if (rangeStr) {
+          const left = rangeStr.split('/')[0];
+          left.split(',').forEach(function (part) {
+            const m = String(part).trim().match(/^(\d+)\s*-\s*(\d+)$/);
+            if (m) {
+              const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+              for (let k = a; k <= b && k <= a + 500; k++) numSet[k] = true;
+            } else {
+              const n = parseInt(String(part).trim(), 10);
+              if (!isNaN(n) && n > 0) numSet[n] = true;
+            }
+          });
+        }
+        const scannedNums = Object.keys(numSet).map(Number).sort(function (a, b) { return a - b; });
+        const scannedCount = scannedNums.length > 0 ? scannedNums.length : cntRaw;
+        const missingList = [];
+        if (tot > 0 && tot <= 500 && scannedNums.length > 0) {
+          for (let i = 1; i <= tot; i++) {
+            if (!numSet[i]) missingList.push(i);
+          }
+        }
+        const missingCount = tot > 0 ? Math.max(0, tot - scannedCount) : 0;
+        const isComplete = tot > 0 && scannedCount >= tot;
+        const pct = tot > 0 ? Math.min(100, Math.round((scannedCount / tot) * 100)) : 0;
+        const dispRange = rangeStr || (tot > 0 ? (scannedCount + '/' + tot) : (scannedCount + ' ลัง'));
+        return {
+          scannedCount: scannedCount,
+          totalCartons: tot,
+          missingCount: missingCount,
+          missingList: missingList,
+          isComplete: isComplete,
+          pct: pct,
+          rangeText: dispRange
+        };
+      }
+
+      function renderMobKbfSoProgressCard(pal, ms) {
+        const box = document.getElementById('m-kbf-so-progress-card');
+        if (!box || !pal) return;
+        const st = getMobCartonCompletionStatus(pal);
+        const qtyTxt = Number(pal.Qty_OnHand || pal.Qty || 0).toLocaleString('th-TH');
+        const qrEsc = String(pal.Pallet_QR || '').replace(/'/g, "\\'");
+        let statusBadge = '';
+        if (st.isComplete) {
+          statusBadge = '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(22,163,74,0.28);border:1px solid #4ade80;color:#bbf7d0;font-size:12px;font-weight:800;">✅ ยิงครบ ' + st.scannedCount + '/' + st.totalCartons + ' ลังแล้ว! พร้อมสร้าง Master QR คลุมพาเลท</div>';
+        } else if (st.totalCartons > 0) {
+          const missDetail = (st.missingList.length > 0 && st.missingList.length <= 10)
+            ? (' · ขาดลัง: ' + st.missingList.join(', '))
+            : '';
+          statusBadge = '<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.2);border:1px solid #fbbf24;color:#fde68a;font-size:12px;font-weight:700;">⏳ ยิงแล้ว ' + st.scannedCount + '/' + st.totalCartons + ' ลัง (ช่วง ' + st.rangeText + ') · ขาดอีก ' + st.missingCount + ' ลัง' + missDetail + '</div>';
+        } else {
+          statusBadge = '<div style="margin-top:6px;padding:5px 8px;border-radius:8px;background:rgba(56,189,248,0.16);color:#bae6fd;font-size:12px;font-weight:700;">📦 สะสมแล้ว ' + st.scannedCount + ' ลัง (ช่วง ' + st.rangeText + ')</div>';
+        }
+        const barHtml = st.totalCartons > 0
+          ? '<div style="margin-top:6px;height:7px;border-radius:99px;background:#1e293b;overflow:hidden;"><div style="height:100%;width:' + st.pct + '%;background:' + (st.isComplete ? '#22c55e' : '#38bdf8') + ';transition:width .2s;"></div></div>'
+          : '';
+        box.style.display = 'block';
+        box.style.borderColor = st.isComplete ? '#4ade80' : '#38bdf8';
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+            '<div style="font-size:13px;font-weight:800;color:#7dd3fc;">🏷️ ' + String(pal.Pallet_QR || '-') + '</div>' +
+            '<div style="font-size:12px;font-weight:800;color:#4ade80;">รวม ' + qtyTxt + ' ชิ้น' + (ms ? (' · ⚡' + ms + 'ms') : '') + '</div>' +
+          '</div>' +
+          '<div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">SO: ' + String(pal.Sale_Order || '-') + ' · ' + String(pal.SKU || '-') + ' · ช่วงลัง: <b>' + st.rangeText + '</b></div>' +
+          barHtml +
+          statusBadge +
+          '<div style="display:flex;gap:6px;margin-top:8px;">' +
+            '<button type="button" onclick="openMobMasterQrFromKbf(\'' + qrEsc + '\')" style="flex:1;padding:8px 10px;border:none;border-radius:8px;background:' + (st.isComplete ? '#16a34a' : '#0284c7') + ';color:#fff;font-size:12px;font-weight:800;cursor:pointer;">🏷️ สร้าง/เปิด Master QR คลุมพาเลท</button>' +
+          '</div>';
+      }
+
+      window.openMobMasterQrFromKbf = function (qr) {
+        if (!qr) return;
+        try {
+          if (typeof setMobScanMode === 'function') setMobScanMode('master', false);
+          if (typeof handleMobMasterQrScan === 'function') handleMobMasterQrScan(qr);
+        } catch (e) {}
+      };
+
       function normalizeDirectSupaPallet(raw) {
         if (!raw || typeof raw !== 'object') return null;
         const p = Array.isArray(raw) ? raw[0] : (raw.pallet || raw.item || raw.data || raw);
@@ -1733,6 +1826,7 @@
           Packing_Range: String(pick('Packing_Range', 'packing_range')).trim(),
           Leader: String(pick('Leader', 'leader')).trim(),
           Container_IDs: String(pick('Container_IDs', 'container_ids')).trim(),
+          Scanned_Cartons: String(pick('Scanned_Cartons', 'scanned_cartons')).trim(),
           Status: loc ? 'STORED' : 'WAITING_PUTAWAY',
           Updated_At: String(pick('Updated_At', 'updated_at')).trim()
         };
@@ -2524,6 +2618,13 @@
                 p_items: [directItem]
               });
               const d = rpcRes.data || {};
+              const dupArr = Array.isArray(d.duplicates) ? d.duplicates : [];
+              if (dupArr.length > 0 || (Number(d.duplicateCount) > 0 && Number(d.processedCount) === 0)) {
+                const dupReason = (dupArr[0] && dupArr[0].reason) ? dupArr[0].reason : ('ลัง ' + autoRange + ' ของ SO ' + (parsed.saleOrder || '') + ' ถูกยิงไปแล้ว (ไม่บวกซ้ำ)');
+                if (typeof playBatchWarnBeep === 'function') playBatchWarnBeep(); else beep(260, 220);
+                setStatus('⚠️ ' + dupReason, 'err');
+                return;
+              }
               const failedArr = Array.isArray(d.failed) ? d.failed : [];
               if (failedArr.length > 0) {
                 throw new Error(failedArr[0].reason || failedArr[0].error || 'รับเข้าไม่สำเร็จ');
@@ -2556,11 +2657,22 @@
               scheduleSupaToSheetPull();
               const pill = document.getElementById('m-kbf-count-pill');
               if (pill) pill.textContent = '⚡ บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง';
-              beep(1280, 90);
-              setStatus(
-                '⚡ ' + rpcRes.ms + ' ms · รับเข้า ' + palNorm.Pallet_QR + ' (' + skuAuto + ' · ' + Number(palNorm.Qty_OnHand || autoQty).toLocaleString('th-TH') + ' ชิ้น) — ยิงลังถัดไปต่อได้เลย',
-                'ok'
-              );
+              renderMobKbfSoProgressCard(palNorm, rpcRes.ms);
+              const kbfComp = getMobCartonCompletionStatus(palNorm);
+              if (kbfComp.isComplete) {
+                beep(1560, 100);
+                setTimeout(function () { beep(1880, 140); }, 130);
+                setStatus(
+                  '🎉 ครบ ' + kbfComp.scannedCount + '/' + kbfComp.totalCartons + ' ลังแล้ว! · ' + palNorm.Pallet_QR + ' รวม ' + Number(palNorm.Qty_OnHand || autoQty).toLocaleString('th-TH') + ' ชิ้น — กดสร้าง Master QR คลุมพาเลทได้เลย',
+                  'ok'
+                );
+              } else {
+                beep(1280, 90);
+                setStatus(
+                  '⚡ ' + rpcRes.ms + ' ms · ' + palNorm.Pallet_QR + ' · ช่วง ' + kbfComp.rangeText + ' · รวมสะสม ' + Number(palNorm.Qty_OnHand || autoQty).toLocaleString('th-TH') + ' ชิ้น' + (kbfComp.missingCount > 0 ? (' (ขาดอีก ' + kbfComp.missingCount + ' ลัง)') : ''),
+                  'ok'
+                );
+              };
               return;
             }
             const res = await postGas('savePallet', {
@@ -5420,46 +5532,9 @@
       /* ===== 📜 ประวัติการยิงรับเข้าล่าสุดวันนี้ (20 รายการ สำหรับ BT-A500 320x480) ===== */
       let recentRcvLoading = false;
       function getMobTodayYmd() {
-        try {
-          const parts = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'Asia/Bangkok',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
-          }).format(new Date());
-          if (/^\d{4}-\d{2}-\d{2}$/.test(parts)) return parts;
-        } catch (e) {}
         const d = new Date();
         const pad = function (n) { return n < 10 ? ('0' + n) : String(n); };
         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-      }
-      function formatRecentTimeBangkok(rawTs) {
-        const s = String(rawTs || '').trim();
-        if (!s) return '-';
-        // กรณีข้อมูลจาก GAS ที่จัดรูปแบบเวลาไทยไว้แล้ว (YYYY-MM-DD HH:mm:ss ไม่มี timezone suffix)
-        if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}$/.test(s)) {
-          return s.slice(11, 19);
-        }
-        try {
-          const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
-          const iso = s.indexOf('T') !== -1 ? (hasTz ? s : (s + 'Z')) : (s.replace(' ', 'T') + (hasTz ? '' : 'Z'));
-          const dt = new Date(iso);
-          if (!isNaN(dt.getTime())) {
-            return new Intl.DateTimeFormat('en-GB', {
-              timeZone: 'Asia/Bangkok',
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-              hour12: false
-            }).format(dt);
-          }
-        } catch (e) {}
-        return s.length >= 19 ? s.slice(11, 19) : s;
-      }
-      function isNonReceiveHistoryRow(it) {
-        const modeUp = String((it && it.Scan_Mode) || '').trim().toUpperCase();
-        if (!modeUp) return false;
-        return /PUTAWAY|EDIT|RELOCATE/.test(modeUp);
       }
       async function loadMobRecentReceiveHistory() {
         if (recentRcvLoading) return;
@@ -5471,19 +5546,20 @@
         if (sumEl) sumEl.textContent = 'กำลังดึงประวัติการยิงรับเข้าวันนี้...';
         if (listEl) listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:10px;font-size:12px;">กำลังโหลด...</div>';
         try {
-          let rawItems = [];
+          let sum = {};
+          let items = [];
           let speedLabel = '';
           if (isDirectSupabaseReady()) {
             const rpcHist = await callSupabaseRpc('rpc_fast_recent_history', {
               p_pin: directSupaCfg.pin,
-              p_limit: 40
+              p_limit: 20
             });
             speedLabel = ' · ⚡ ' + rpcHist.ms + ' ms';
             const rawData = rpcHist.data;
             const rawList = Array.isArray(rawData)
               ? rawData
               : (Array.isArray(rawData && rawData.items) ? rawData.items : []);
-            rawItems = rawList.map(function (r) {
+            items = rawList.map(function (r) {
               return {
                 History_ID: String(r.history_id || r.History_ID || ''),
                 Received_At: String(r.received_at || r.Received_At || ''),
@@ -5497,27 +5573,24 @@
                 Operator_Name: String(r.operator_name || r.Operator_Name || '')
               };
             });
+            sum = (rawData && rawData.summary) ? rawData.summary : {
+              todayTransactions: items.length,
+              totalCartons: items.reduce(function (a, x) { return a + (Number(x.Carton_Count) || 0); }, 0),
+              totalPieces: items.reduce(function (a, x) { return a + (Number(x.Total_Qty) || 0); }, 0)
+            };
           } else {
             const todayStr = getMobTodayYmd();
             const res = await postGas('getReceiveHistory', {
-              data: { dateFrom: todayStr, dateTo: todayStr, limit: 40 }
+              data: { dateFrom: todayStr, dateTo: todayStr, limit: 20 }
             });
             if (!res || !res.ok) throw new Error((res && res.error) || 'โหลดประวัติไม่สำเร็จ');
-            rawItems = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
+            sum = res.summary || (res.data && res.data.summary) || {};
+            items = Array.isArray(res.items) ? res.items : (Array.isArray(res.data && res.data.items) ? res.data.items : []);
           }
-
-          // กรองเฉพาะรายการรับเข้าจริง (ไม่นับ PUTAWAY / EDIT / RELOCATE ในยอดสรุปและรายการ)
-          const items = rawItems.filter(function (it) { return !isNonReceiveHistoryRow(it); }).slice(0, 20);
-          const sum = {
-            todayTransactions: items.length,
-            totalCartons: items.reduce(function (a, x) { return a + (Number(x.Carton_Count) || 0); }, 0),
-            totalPieces: items.reduce(function (a, x) { return a + (Number(x.Total_Qty) || 0); }, 0)
-          };
-
           if (sumEl) {
-            sumEl.innerHTML = 'รับเข้าวันนี้: <b style="color:#4ade80;">' + sum.todayTransactions + '</b> ครั้ง · ' +
-              '<b style="color:#38bdf8;">' + sum.totalCartons + '</b> ลัง · ' +
-              '<b style="color:#fbbf24;">' + sum.totalPieces.toLocaleString('th-TH') + '</b> ชิ้น' +
+            sumEl.innerHTML = 'วันนี้: <b style="color:#4ade80;">' + (Number(sum.todayTransactions) || 0) + '</b> ครั้ง · ' +
+              '<b style="color:#38bdf8;">' + (Number(sum.totalCartons) || 0) + '</b> ลัง · ' +
+              '<b style="color:#fbbf24;">' + (Number(sum.totalPieces) || 0).toLocaleString('th-TH') + '</b> ชิ้น' +
               (speedLabel ? ('<span style="color:#34d399;font-weight:700;">' + esc(speedLabel) + '</span>') : '');
           }
           if (!listEl) return;
@@ -5525,36 +5598,21 @@
             listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">ยังไม่มีประวัติการยิงรับเข้าในวันนี้</div>';
           } else {
             listEl.innerHTML = items.map(function (it) {
-              const qrStr = String(it.Pallet_QR || '').trim();
-              const livePal = qrStr ? (palletCacheMap.get(qrStr.toUpperCase()) || null) : null;
-              const effLoc = String((livePal && livePal.Location_ID) || it.Location_ID || '').trim();
-              const effSlot = effLoc ? (String((livePal && livePal.Slot) || it.Slot || '1').trim() === '2' ? '2' : '1') : '';
-              const timePart = formatRecentTimeBangkok(it.Received_At);
+              const timePart = String(it.Received_At || '').length >= 19 ? String(it.Received_At).slice(11, 19) : String(it.Received_At || '-');
+              const locTxt = it.Location_ID ? (esc(it.Location_ID) + ' P' + esc(it.Slot || '1')) : 'รอจัดเก็บ';
               const qtyTxt = (Number(it.Total_Qty) || 0).toLocaleString('th-TH') + ' ชิ้น' +
                 (Number(it.Carton_Count) > 0 ? (' (' + it.Carton_Count + ' ลัง)') : '');
-              const statusBadge = effLoc
-                ? ('<span style="background:rgba(22,163,74,0.22);color:#86efac;border:1px solid #22c55e;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;">✅ จัดเก็บแล้ว (' + esc(effLoc) + ' P' + esc(effSlot) + ')</span>')
-                : '<span style="background:rgba(245,158,11,0.22);color:#fde047;border:1px solid #facc15;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:800;">⏳ รอจัดเก็บ</span>';
-              const quickActionBtn = qrStr
-                ? (effLoc
-                    ? ('<button type="button" class="btn btn-sm btn-primary" data-rcv-act="master" data-qr="' + esc(qrStr) + '" style="min-height:28px;padding:2px 9px;font-size:11px;font-weight:800;flex:0 0 auto;">🏷️ เปิด Master QR</button>')
-                    : ('<button type="button" class="btn btn-sm btn-warning" data-rcv-act="putaway" data-qr="' + esc(qrStr) + '" style="min-height:28px;padding:2px 9px;font-size:11px;font-weight:800;flex:0 0 auto;color:#0f172a;">📍 จัดเก็บเลย</button>'))
-                : '';
-
               return '<div class="recent-rcv-item">' +
                 '<div class="recent-rcv-top">' +
-                  '<span style="font-weight:800;color:#7dd3fc;">' + esc(qrStr || '-') + '</span>' +
-                  '<span style="color:#cbd5e1;font-size:10.5px;font-weight:700;">🕒 ' + esc(timePart) + '</span>' +
+                  '<span style="font-weight:800;color:#7dd3fc;">' + esc(it.Pallet_QR || '-') + '</span>' +
+                  '<span style="color:#94a3b8;font-size:10.5px;">' + esc(timePart) + '</span>' +
                 '</div>' +
                 '<div style="color:#e2e8f0;margin-top:2px;">' +
                   '<b>' + esc(it.SKU || '-') + '</b> · <span style="color:#4ade80;font-weight:700;">' + qtyTxt + '</span>' +
                 '</div>' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;">' +
-                  '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
-                    statusBadge +
-                    '<span style="color:#94a3b8;font-size:10px;">👤 ' + esc(it.Operator_Name || '-') + '</span>' +
-                  '</div>' +
-                  quickActionBtn +
+                '<div style="color:#94a3b8;font-size:10.5px;margin-top:2px;">' +
+                  '📍 ' + locTxt + ' · 👤 ' + esc(it.Operator_Name || '-') +
+                  (it.Scan_Mode ? (' · ' + esc(it.Scan_Mode)) : '') +
                 '</div>' +
               '</div>';
             }).join('');
@@ -5567,27 +5625,6 @@
           if (reloadBtn) reloadBtn.disabled = false;
         }
       }
-
-      document.getElementById('recent-rcv-list').addEventListener('click', function (ev) {
-        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-rcv-act]') : null;
-        if (!btn) return;
-        const act = btn.getAttribute('data-rcv-act');
-        const qr = String(btn.getAttribute('data-qr') || '').trim();
-        if (!qr) return;
-        const card = document.getElementById('recent-receive-card');
-        if (card) card.style.display = 'none';
-        if (act === 'putaway') {
-          if (scanMode === 'putaway') {
-            lookupCode(qr);
-          } else {
-            setMobScanMode('master', false);
-            handleMobMasterQrScan(qr);
-          }
-        } else if (act === 'master') {
-          setMobScanMode('master', false);
-          handleMobMasterQrScan(qr);
-        }
-      });
 
       document.getElementById('btn-toggle-recent-rcv').addEventListener('click', function () {
         const card = document.getElementById('recent-receive-card');
