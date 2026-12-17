@@ -2206,17 +2206,26 @@
 
       let supaPullTimer = null;
       let supaPullInFlight = false;
+      let supaPullQueued = false;
       function scheduleSupaToSheetPull() {
         if (!isDirectSupabaseReady()) return;
         if (supaPullTimer) clearTimeout(supaPullTimer);
         supaPullTimer = setTimeout(function () {
           supaPullTimer = null;
-          if (supaPullInFlight) return;
+          if (supaPullInFlight) {
+            supaPullQueued = true;
+            return;
+          }
           supaPullInFlight = true;
+          supaPullQueued = false;
           postGas('syncSupabaseToSheet', {}).catch(function () {}).finally(function () {
             supaPullInFlight = false;
+            if (supaPullQueued) {
+              supaPullQueued = false;
+              scheduleSupaToSheetPull();
+            }
           });
-        }, 1800);
+        }, 800);
       }
 
       function normalizeDirectBootstrapData(rawData) {
