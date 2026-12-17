@@ -1552,7 +1552,9 @@
         const qr = String(pick('Pallet_QR', 'pallet_qr', 'qr')).trim();
         if (!qr) return null;
         const qty = Number(pick('Qty_OnHand', 'qty_onhand', 'Qty', 'qty', 'total_qty')) || 0;
-        const loc = String(pick('Location_ID', 'location_id')).trim();
+        const rawLoc = String(pick('Location_ID', 'location_id')).trim();
+        const rawLocUp = rawLoc.toUpperCase();
+        const loc = (!rawLoc || rawLoc === '-' || rawLoc === 'รอจัดเก็บ' || rawLocUp === 'UNASSIGNED' || rawLocUp === 'WAITING' || rawLocUp === 'WAITING_PUTAWAY') ? '' : rawLoc;
         return {
           Pallet_QR: qr,
           Location_ID: loc,
@@ -1783,6 +1785,9 @@
                 Container_IDs: cid,
                 Status: 'WAITING_PUTAWAY'
               };
+              // บังคับไม่ระบุ Location_ID และ Slot เด็ดขาดสำหรับรับเข้าลัง KBF
+              palNorm.Location_ID = '';
+              palNorm.Slot = '';
               applyMobPalletDelta(palNorm, '');
               scheduleSupaToSheetPull();
               const pill = document.getElementById('m-kbf-count-pill');
@@ -2785,8 +2790,10 @@
         clearTimeout(bgRetryTimer);
         const modeSel = document.getElementById('batch-action-mode');
         const actMode = modeSel ? modeSel.value : 'receive';
-        const targetLocation = document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '';
-        const targetSlot = document.getElementById('batch-target-slot') ? document.getElementById('batch-target-slot').value.trim() : '';
+        const isReceiveBatch = (actMode === 'receive' || actMode === 'receive_kbf');
+        // โหมดรับเข้าลัง KBF บังคับไม่ส่ง Location_ID และ ช่องพาเลท เด็ดขาด
+        const targetLocation = isReceiveBatch ? '' : (document.getElementById('batch-target-loc') ? document.getElementById('batch-target-loc').value.trim() : '');
+        const targetSlot = isReceiveBatch ? '' : (document.getElementById('batch-target-slot') ? document.getElementById('batch-target-slot').value.trim() : '');
         const basketNo = document.getElementById('batch-basket-no') ? document.getElementById('batch-basket-no').value.trim() : '';
         if (actMode === 'putaway' && !targetLocation) {
           if (!isAutoBg) {
@@ -2825,7 +2832,10 @@
           let directMs = 0;
           if (useDirectBatch) {
             const directItems = batchToSend.map(function (it) {
-              return buildDirectReceiveItem(it.qr, it.qty || 0, it.scannedAt || new Date().toISOString());
+              const di = buildDirectReceiveItem(it.qr, it.qty || 0, it.scannedAt || new Date().toISOString());
+              di.location_id = '';
+              di.slot = '';
+              return di;
             });
             const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
               p_pin: directSupaCfg.pin,
