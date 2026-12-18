@@ -1918,7 +1918,10 @@ function fixThaiMojibake(str) {
             carton_count: 1,
             total_cartons: parsed.totalCartons || 0,
             total_qty: qpc,
-            packing_range: parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1'),
+            packing_range: (function () {
+              const r = String(parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1')).trim();
+              return (r && r.indexOf('/') === -1 && Number(parsed.totalCartons) > 0) ? (r + '/' + Number(parsed.totalCartons)) : r;
+            })(),
             location_id: '',
             slot: '',
             leader: parsed.leader || '',
@@ -3356,6 +3359,12 @@ function fixThaiMojibake(str) {
             const d = rpcRes.data || {};
             const rawSucc = Array.isArray(d.succeeded) ? d.succeeded : (Array.isArray(d.items) ? d.items : []);
             const rawFail = Array.isArray(d.failed) ? d.failed : [];
+            const rawDups = Array.isArray(d.duplicates) ? d.duplicates : [];
+            if (rawDups.length > 0) {
+              if (typeof playBatchWarnBeep === 'function') playBatchWarnBeep(); else beep(260, 220);
+              const dupMsg = (rawDups[0] && rawDups[0].reason) ? rawDups[0].reason : ('พบลังยิงซ้ำ ' + rawDups.length + ' รายการ (ไม่บวกซ้ำ)');
+              setStatus('⚠️ ' + dupMsg, 'err');
+            }
             const updPals = [];
             (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x, idx) {
               const np = normalizeDirectSupaPallet(x);
@@ -3366,12 +3375,15 @@ function fixThaiMojibake(str) {
                 updPals.push(np);
               }
             });
+            const mergedFailed = rawFail.map(function (f) {
+              return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
+            }).concat(rawDups.map(function (dp) {
+              return { qr: String(dp.qr || dp.container_id || dp.pallet_qr || '').trim(), reason: '⚠️ ซ้ำ (ไม่บวกซ้ำ): ' + String(dp.reason || 'ลังนี้ถูกยิงไปแล้ว') };
+            }));
             res = {
               ok: true,
-              succeeded: rawSucc.length > 0 ? rawSucc : (rawFail.length === 0 ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
-              failed: rawFail.map(function (f) {
-                return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
-              }),
+              succeeded: rawSucc.length > 0 ? rawSucc : ((rawFail.length === 0 && rawDups.length === 0) ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
+              failed: mergedFailed,
               updatedPallets: updPals,
               removedQrs: Array.isArray(d.removedQrs) ? d.removedQrs : []
             };
