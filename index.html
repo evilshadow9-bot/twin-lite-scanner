@@ -1957,7 +1957,10 @@ function fixThaiMojibake(str) {
             max_cartons_per_pallet: maxPerPal,
             force_new_pallet: forceNewPal,
             total_qty: qpc,
-            packing_range: parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1'),
+            packing_range: (function () {
+              const r = String(parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1')).trim();
+              return (r && r.indexOf('/') === -1 && Number(parsed.totalCartons) > 0) ? (r + '/' + Number(parsed.totalCartons)) : r;
+            })(),
             location_id: '',
             slot: '',
             leader: parsed.leader || '',
@@ -3401,6 +3404,12 @@ function fixThaiMojibake(str) {
             const d = rpcRes.data || {};
             const rawSucc = Array.isArray(d.succeeded) ? d.succeeded : (Array.isArray(d.items) ? d.items : []);
             const rawFail = Array.isArray(d.failed) ? d.failed : [];
+            const rawDups = Array.isArray(d.duplicates) ? d.duplicates : [];
+            if (rawDups.length > 0) {
+              if (typeof playBatchWarnBeep === 'function') playBatchWarnBeep(); else beep(260, 220);
+              const dupMsg = (rawDups[0] && rawDups[0].reason) ? rawDups[0].reason : ('พบลังยิงซ้ำ ' + rawDups.length + ' รายการ (ไม่บวกซ้ำ)');
+              setStatus('⚠️ ' + dupMsg, 'err');
+            }
             const updPals = [];
             (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x, idx) {
               const np = normalizeDirectSupaPallet(x);
@@ -3411,12 +3420,15 @@ function fixThaiMojibake(str) {
                 updPals.push(np);
               }
             });
+            const mergedFailed = rawFail.map(function (f) {
+              return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
+            }).concat(rawDups.map(function (dp) {
+              return { qr: String(dp.qr || dp.container_id || dp.pallet_qr || '').trim(), reason: '⚠️ ซ้ำ (ไม่บวกซ้ำ): ' + String(dp.reason || 'ลังนี้ถูกยิงไปแล้ว') };
+            }));
             res = {
               ok: true,
-              succeeded: rawSucc.length > 0 ? rawSucc : (rawFail.length === 0 ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
-              failed: rawFail.map(function (f) {
-                return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
-              }),
+              succeeded: rawSucc.length > 0 ? rawSucc : ((rawFail.length === 0 && rawDups.length === 0) ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
+              failed: mergedFailed,
               updatedPallets: updPals,
               removedQrs: Array.isArray(d.removedQrs) ? d.removedQrs : []
             };
@@ -5278,9 +5290,40 @@ function fixThaiMojibake(str) {
       /* ===== 📜 ประวัติการยิงรับเข้าล่าสุดวันนี้ (20 รายการ สำหรับ BT-A500 320x480) ===== */
       let recentRcvLoading = false;
       function getMobTodayYmd() {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Bangkok',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(new Date());
+          if (/^\d{4}-\d{2}-\d{2}$/.test(parts)) return parts;
+        } catch (e) {}
         const d = new Date();
         const pad = function (n) { return n < 10 ? ('0' + n) : String(n); };
         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+      function formatRecentTimeBangkok(rawTs) {
+        const s = String(rawTs || '').trim();
+        if (!s) return '-';
+        if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}$/.test(s)) {
+          return s.slice(11, 19);
+        }
+        try {
+          const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
+          const iso = s.indexOf('T') !== -1 ? (hasTz ? s : (s + 'Z')) : (s.replace(' ', 'T') + (hasTz ? '' : 'Z'));
+          const dt = new Date(iso);
+          if (!isNaN(dt.getTime())) {
+            return new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Bangkok',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: false
+            }).format(dt);
+          }
+        } catch (e) {}
+        return s.length >= 19 ? s.slice(11, 19) : s;
       }
       async function loadMobRecentReceiveHistory() {
         if (recentRcvLoading) return;
@@ -5344,7 +5387,7 @@ function fixThaiMojibake(str) {
             listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;">ยังไม่มีประวัติการยิงรับเข้าในวันนี้</div>';
           } else {
             listEl.innerHTML = items.map(function (it) {
-              const timePart = String(it.Received_At || '').length >= 19 ? String(it.Received_At).slice(11, 19) : String(it.Received_At || '-');
+              const timePart = formatRecentTimeBangkok(it.Received_At);
               const locTxt = it.Location_ID ? (esc(it.Location_ID) + ' P' + esc(it.Slot || '1')) : 'รอจัดเก็บ';
               const qtyTxt = (Number(it.Total_Qty) || 0).toLocaleString('th-TH') + ' ชิ้น' +
                 (Number(it.Carton_Count) > 0 ? (' (' + it.Carton_Count + ' ลัง)') : '');
