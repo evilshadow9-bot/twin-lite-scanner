@@ -809,10 +809,6 @@
         <button class="btn btn-sm btn-slate" id="btn-toggle-cfg" type="button" title="ตั้งค่าลิงก์ /exec" style="display:none;">ตั้งค่า</button>
       </div>
     </div>
-    <div id="mob-operator-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(245,158,11,0.16);border:1.5px solid #f59e0b;">
-      <div style="min-width:0;flex:1;font-size:12.5px;font-weight:700;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="mob-operator-label">👤 ผู้ยิง: BT-A500 (ยังไม่ระบุชื่อ)</div>
-      <button type="button" id="btn-mob-switch-operator" onclick="openMobOperatorModal()" style="flex:0 0 auto;padding:6px 12px;border:none;border-radius:8px;background:#f59e0b;color:#0f172a;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">🔄 สลับคน</button>
-    </div>
 
     <div id="cfg-box" style="display:none !important;margin-top:8px;padding-top:8px;border-top:1px dashed #334155;" hidden>
       <input id="gas-url" type="hidden">
@@ -1509,7 +1505,7 @@
               const product = String(pick('product', 'sku', 'productcode', 'item')).trim();
               const jobId = String(pick('jobid', 'job_id', 'job')).trim();
               const personnel = String(pick('personel', 'personnel', 'operator', 'worker')).trim();
-              const leader = String(pick('leader', 'leader_name', 'leadername', 'supervisor')).trim();
+              const leader = String(pick('leader', 'supervisor')).trim();
               const timeStr = String(pick('time', 'timestamp', 'datetime')).trim();
               const runningRaw = String(pick('runningno', 'running_no', 'runno', 'cartonno')).trim();
               const containerId = String(pick('containerid', 'container_id', 'boxid', 'cartonid')).trim();
@@ -1604,8 +1600,7 @@
         url: DEFAULT_DIRECT_SUPA_URL,
         publishableKey: '',
         pin: '',
-        operatorName: 'BT-A500',
-        operatorEmail: ''
+        operatorName: 'BT-A500'
       };
 
       function loadDirectSupaCfg() {
@@ -1620,7 +1615,6 @@
               directSupaCfg.publishableKey = /^sb_secret_/i.test(k) ? '' : k;
               directSupaCfg.pin = String(parsed.pin || '').trim();
               directSupaCfg.operatorName = String(parsed.operatorName || 'BT-A500').trim() || 'BT-A500';
-              directSupaCfg.operatorEmail = String(parsed.operatorEmail || '').trim();
             }
           }
         } catch (e) {}
@@ -1758,10 +1752,6 @@
         if (!box || !pal) return;
         const st = getMobCartonCompletionStatus(pal);
         const qtyTxt = Number(pal.Qty_OnHand || pal.Qty || 0).toLocaleString('th-TH');
-        const qpcNum = Number(pal.Qty_Per_Carton) || 0;
-        const qpcTxt = qpcNum > 0 ? (' · ' + qpcNum.toLocaleString('th-TH') + ' ชิ้น/ลัง') : '';
-        const leaderTxt = String(pal.Leader || '').trim();
-        const leaderHtml = leaderTxt ? (' · 👷 Leader: <b>' + esc(leaderTxt) + '</b>') : '';
         const qrEsc = String(pal.Pallet_QR || '').replace(/'/g, "\\'");
         let statusBadge = '';
         if (st.isComplete) {
@@ -1784,7 +1774,7 @@
             '<div style="font-size:13px;font-weight:800;color:#7dd3fc;">🏷️ ' + String(pal.Pallet_QR || '-') + '</div>' +
             '<div style="font-size:12px;font-weight:800;color:#4ade80;">รวม ' + qtyTxt + ' ชิ้น' + (ms ? (' · ⚡' + ms + 'ms') : '') + '</div>' +
           '</div>' +
-          '<div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">SO: ' + String(pal.Sale_Order || '-') + ' · ' + String(pal.SKU || '-') + ' · ช่วงลัง: <b>' + st.rangeText + '</b>' + qpcTxt + leaderHtml + '</div>' +
+          '<div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">SO: ' + String(pal.Sale_Order || '-') + ' · ' + String(pal.SKU || '-') + ' · ช่วงลัง: <b>' + st.rangeText + '</b></div>' +
           barHtml +
           statusBadge +
           '<div style="display:flex;gap:6px;margin-top:8px;">' +
@@ -2316,8 +2306,8 @@
           if (isDirectSupabaseReady()) {
             const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
               p_pin: directSupaCfg.pin,
-              p_operator_name: getActiveMobOperatorName(),
-              p_operator_email: getActiveMobOperatorEmail(),
+              p_operator_name: directSupaCfg.operatorName || 'BT-A500',
+              p_operator_email: '',
               p_scan_mode: isReloc ? 'BT-A500-MASTER-RELOCATE' : 'BT-A500-MASTER-PUTAWAY',
               p_items: [{
                 pallet_qr: pal.Pallet_QR,
@@ -2622,8 +2612,8 @@
               const directItem = buildDirectReceiveItem(normalizedRaw, autoQty, new Date().toISOString());
               const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
                 p_pin: directSupaCfg.pin,
-                p_operator_name: getActiveMobOperatorName(),
-                p_operator_email: getActiveMobOperatorEmail(),
+                p_operator_name: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live'),
+                p_operator_email: '',
                 p_scan_mode: 'BT-A500-DIRECT',
                 p_items: [directItem]
               });
@@ -2660,11 +2650,9 @@
                 Container_IDs: cid,
                 Status: 'WAITING_PUTAWAY'
               };
-              // บังคับไม่ระบุ Location_ID และ Slot เด็ดขาดสำหรับรับเข้าลัง KBF และเติม Leader/Qty_Per_Carton ทันที
+              // บังคับไม่ระบุ Location_ID และ Slot เด็ดขาดสำหรับรับเข้าลัง KBF
               palNorm.Location_ID = '';
               palNorm.Slot = '';
-              if (!palNorm.Leader && parsed.leader) palNorm.Leader = parsed.leader;
-              if (!palNorm.Qty_Per_Carton && parsed.qtyPerCarton) palNorm.Qty_Per_Carton = parsed.qtyPerCarton;
               applyMobPalletDelta(palNorm, '');
               scheduleSupaToSheetPull();
               const pill = document.getElementById('m-kbf-count-pill');
@@ -3698,8 +3686,8 @@
             });
             const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
               p_pin: directSupaCfg.pin,
-              p_operator_name: getActiveMobOperatorName(),
-              p_operator_email: getActiveMobOperatorEmail(),
+              p_operator_name: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live'),
+              p_operator_email: '',
               p_scan_mode: 'BT-A500-DIRECT',
               p_items: directItems
             });
@@ -3708,14 +3696,9 @@
             const rawSucc = Array.isArray(d.succeeded) ? d.succeeded : (Array.isArray(d.items) ? d.items : []);
             const rawFail = Array.isArray(d.failed) ? d.failed : [];
             const updPals = [];
-            (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x, idx) {
+            (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x) {
               const np = normalizeDirectSupaPallet(x);
-              if (np) {
-                const srcIt = directItems[idx] || directItems.find(function (di) { return di.pallet_qr && di.pallet_qr === np.Pallet_QR; });
-                if (!np.Leader && srcIt && srcIt.leader) np.Leader = String(srcIt.leader).trim();
-                if (!np.Qty_Per_Carton && srcIt && srcIt.qty_per_carton) np.Qty_Per_Carton = Number(srcIt.qty_per_carton) || '';
-                updPals.push(np);
-              }
+              if (np) updPals.push(np);
             });
             res = {
               ok: true,
@@ -4859,8 +4842,8 @@
             try {
               const rpcRes = await callSupabaseRpc('rpc_fast_batch_receive', {
                 p_pin: directSupaCfg.pin,
-                p_operator_name: getActiveMobOperatorName(),
-                p_operator_email: getActiveMobOperatorEmail(),
+                p_operator_name: directSupaCfg.operatorName || (btA500Mode ? 'BT-A500' : 'Mobile-Live'),
+                p_operator_email: '',
                 p_scan_mode: 'BT-A500-PUTAWAY-DIRECT',
                 p_items: [{
                   pallet_qr: doneQr,
@@ -5846,151 +5829,6 @@
         setTimeout(function () { focusMobManualScanIfDesktop(true); }, 120);
       }
     })();
-  
-      /* ===== Quick Operator Switcher (shared BT-A500 / Mobile) ===== */
-      const LS_MOB_OPS_KEY = 'TWINLITE_MOB_OPERATORS_LIST';
-      function getSavedMobOperators() {
-        try {
-          const raw = localStorage.getItem(LS_MOB_OPS_KEY);
-          if (raw) {
-            const arr = JSON.parse(raw);
-            if (Array.isArray(arr) && arr.length > 0) return arr;
-          }
-        } catch (e) {}
-        return [
-          { name: 'แนต', email: 'evilshadow9@gmail.com' }
-        ];
-      }
-      function saveMobOperators(list) {
-        try { localStorage.setItem(LS_MOB_OPS_KEY, JSON.stringify(list || [])); } catch (e) {}
-      }
-      function getActiveMobOperatorName() {
-        const n = String((directSupaCfg && directSupaCfg.operatorName) || '').trim();
-        return n || (btA500Mode ? 'BT-A500' : 'Mobile-Live');
-      }
-      function getActiveMobOperatorEmail() {
-        return String((directSupaCfg && directSupaCfg.operatorEmail) || '').trim();
-      }
-      function isMobOperatorUnset() {
-        const n = getActiveMobOperatorName().toUpperCase();
-        return !n || n === 'BT-A500' || n === 'MOBILE-LIVE';
-      }
-      function syncMobOperatorBarUI() {
-        const bar = document.getElementById('mob-operator-bar');
-        const lbl = document.getElementById('mob-operator-label');
-        const btn = document.getElementById('btn-mob-switch-operator');
-        if (!bar || !lbl) return;
-        const name = getActiveMobOperatorName();
-        const email = getActiveMobOperatorEmail();
-        if (isMobOperatorUnset()) {
-          bar.style.background = 'rgba(245,158,11,0.18)';
-          bar.style.borderColor = '#f59e0b';
-          lbl.style.color = '#fde68a';
-          lbl.textContent = '👤 ผู้ยิง: ' + name + ' (แตะเลือกชื่อ)';
-          if (btn) { btn.style.background = '#f59e0b'; btn.style.color = '#0f172a'; }
-        } else {
-          bar.style.background = 'rgba(22,163,74,0.18)';
-          bar.style.borderColor = '#4ade80';
-          lbl.style.color = '#bbf7d0';
-          lbl.textContent = '👤 ผู้ยิง: ' + name + (email ? (' · ' + email) : '');
-          if (btn) { btn.style.background = '#16a34a'; btn.style.color = '#ffffff'; }
-        }
-      }
-      function renderMobOperatorList() {
-        const box = document.getElementById('mob-operator-list');
-        if (!box) return;
-        const list = getSavedMobOperators();
-        const curName = getActiveMobOperatorName();
-        if (list.length === 0) {
-          box.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:8px;">ยังไม่มีรายชื่อ เพิ่มด้านล่างได้เลย</div>';
-          return;
-        }
-        box.innerHTML = list.map(function (op, idx) {
-          const isCur = String(op.name || '').trim() === curName;
-          const nEsc = String(op.name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          const eEsc = String(op.email || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          return '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<button type="button" onclick="selectMobOperator(' + idx + ')" style="flex:1;text-align:left;padding:10px 12px;border-radius:9px;border:1.5px solid ' + (isCur ? '#4ade80' : '#334155') + ';background:' + (isCur ? 'rgba(22,163,74,0.28)' : '#1e293b') + ';color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">' +
-              (isCur ? '✅ ' : '👤 ') + nEsc + (eEsc ? (' <span style="font-size:11px;color:#94a3b8;font-weight:500;">(' + eEsc + ')</span>') : '') +
-            '</button>' +
-            '<button type="button" onclick="removeMobOperator(' + idx + ')" style="padding:10px;border:none;border-radius:9px;background:#7f1d1d;color:#fecaca;font-size:12px;font-weight:700;cursor:pointer;">✕</button>' +
-          '</div>';
-        }).join('');
-      }
-      window.openMobOperatorModal = function () {
-        const m = document.getElementById('modal-mob-operator');
-        if (!m) return;
-        renderMobOperatorList();
-        m.style.display = 'flex';
-      };
-      window.closeMobOperatorModal = function () {
-        const m = document.getElementById('modal-mob-operator');
-        if (m) m.style.display = 'none';
-      };
-      window.selectMobOperator = function (idx) {
-        const list = getSavedMobOperators();
-        const op = list[idx];
-        if (!op) return;
-        directSupaCfg.operatorName = String(op.name || '').trim() || 'BT-A500';
-        directSupaCfg.operatorEmail = String(op.email || '').trim();
-        if (typeof saveDirectSupaCfg === 'function') saveDirectSupaCfg();
-        const inpOp = document.getElementById('direct-supa-op');
-        if (inpOp) inpOp.value = directSupaCfg.operatorName;
-        syncMobOperatorBarUI();
-        closeMobOperatorModal();
-        if (typeof beep === 'function') beep(1320, 60);
-        if (typeof setStatus === 'function') setStatus('👤 เปลี่ยนผู้ทำรายการเป็น: ' + directSupaCfg.operatorName, 'ok');
-      };
-      window.addAndSelectMobOperator = function () {
-        const nInp = document.getElementById('inp-mob-op-name');
-        const eInp = document.getElementById('inp-mob-op-email');
-        const name = nInp ? String(nInp.value || '').trim() : '';
-        const email = eInp ? String(eInp.value || '').trim() : '';
-        if (!name) {
-          if (typeof setStatus === 'function') setStatus('กรุณากรอกชื่อพนักงานก่อนบันทึก', 'err');
-          if (nInp) nInp.focus();
-          return;
-        }
-        const list = getSavedMobOperators();
-        const existingIdx = list.findIndex(function (x) { return String(x.name || '').trim().toLowerCase() === name.toLowerCase(); });
-        if (existingIdx >= 0) {
-          list[existingIdx].email = email || list[existingIdx].email || '';
-          saveMobOperators(list);
-          selectMobOperator(existingIdx);
-        } else {
-          list.push({ name: name, email: email });
-          saveMobOperators(list);
-          selectMobOperator(list.length - 1);
-        }
-        if (nInp) nInp.value = '';
-        if (eInp) eInp.value = '';
-      };
-      window.removeMobOperator = function (idx) {
-        const list = getSavedMobOperators();
-        if (idx < 0 || idx >= list.length) return;
-        list.splice(idx, 1);
-        saveMobOperators(list);
-        renderMobOperatorList();
-      };
-      setTimeout(syncMobOperatorBarUI, 50);
-
-    </script>
-
-  <div id="modal-mob-operator" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.82);align-items:center;justify-content:center;padding:10px;">
-    <div style="width:100%;max-width:360px;max-height:92vh;overflow-y:auto;background:#0f172a;border:2px solid #38bdf8;border-radius:14px;padding:12px;color:#f8fafc;box-shadow:0 16px 40px rgba(0,0,0,0.6);">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-        <div style="font-size:15px;font-weight:800;color:#7dd3fc;">👤 เลือกผู้ทำรายการ</div>
-        <button type="button" onclick="closeMobOperatorModal()" style="padding:5px 10px;border:none;border-radius:8px;background:#334155;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">ปิด</button>
-      </div>
-      <div id="mob-operator-list" style="display:grid;gap:6px;margin-bottom:10px;"></div>
-      <div style="border-top:1px solid #334155;padding-top:10px;">
-        <div style="font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:6px;">➕ เพิ่มชื่อพนักงานใหม่</div>
-        <input id="inp-mob-op-name" type="text" placeholder="ชื่อเล่น / ชื่อจริง (เช่น แนต, สมชาย)" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;margin-bottom:6px;">
-        <input id="inp-mob-op-email" type="email" placeholder="อีเมล (ไม่บังคับ)" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;margin-bottom:8px;">
-        <button type="button" onclick="addAndSelectMobOperator()" style="width:100%;padding:10px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;">✅ บันทึกและใช้ชื่อนี้</button>
-      </div>
-    </div>
-  </div>
-
+  </script>
 </body>
 </html>
