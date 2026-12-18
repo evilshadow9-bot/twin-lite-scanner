@@ -2110,6 +2110,104 @@ function fixThaiMojibake(str) {
         return { type: 'text', raw: text, code: upCode };
       }
 
+      function getMobZoneGroup(zoneOrLoc) {
+        const s = String(zoneOrLoc || '').trim().toUpperCase();
+        if (!s) return 'A';
+        if (s.indexOf('FLOOR') !== -1 || s.charAt(0) === 'F') return 'F';
+        const m = s.match(/^[A-Z]/);
+        return m ? m[0] : 'A';
+      }
+
+      function buildMobLocationOptionsHtml(placeholderText, selectedLoc) {
+        const sel = String(selectedLoc || '').trim().toUpperCase();
+        const byZone = {};
+        const seen = {};
+        (cachedLocations || []).forEach(function (l) {
+          const id = String(l && l.Location_ID ? l.Location_ID : '').trim();
+          if (!id) return;
+          const up = id.toUpperCase();
+          if (seen[up]) return;
+          seen[up] = true;
+          const zg = getMobZoneGroup((l && l.Zone) || id);
+          if (!byZone[zg]) byZone[zg] = [];
+          byZone[zg].push(id);
+        });
+
+        let html = '<option value="">' + esc(placeholderText || '-- เลือกพิกัดที่จะจัดเก็บ --') + '</option>';
+        const zoneKeys = Object.keys(byZone).sort(function (a, b) {
+          if (a === 'F' && b !== 'F') return 1;
+          if (a !== 'F' && b === 'F') return -1;
+          return a.localeCompare(b);
+        });
+
+        zoneKeys.forEach(function (zg) {
+          const isFl = zg === 'F';
+          const grpLabel = isFl ? 'เส้นวางพาเลทบนพื้น (โซน F)' : ('โซน ' + zg + ' — Selective Pallet Rack');
+          const prefix = isFl ? '[เส้นวางพาเลท] ' : ('[โซน ' + zg + '] ');
+          html += '<optgroup label="' + esc(grpLabel) + '">';
+          byZone[zg].forEach(function (id) {
+            html += '<option value="' + esc(id) + '"' + (id.toUpperCase() === sel ? ' selected' : '') + '>' + esc(prefix + id) + '</option>';
+          });
+          html += '</optgroup>';
+        });
+
+        // หากยังไม่มีพิกัดโซนเส้นวางพาเลท (F) ในแคช/Supabase ให้แสดงพิกัดเส้นวางพาเลทพร้อมใช้งานทันที
+        if (!byZone['F'] || byZone['F'].length === 0) {
+          html += '<optgroup label="เส้นวางพาเลทบนพื้น (โซน F · พร้อมใช้งาน)">';
+          for (let r = 1; r <= 2; r++) {
+            const rowPrefix = 'F' + ('0' + r).slice(-2);
+            for (let b = 1; b <= 4; b++) {
+              const locCode = rowPrefix + '-B' + ('0' + b).slice(-2) + '-L1';
+              html += '<option value="' + locCode + '"' + (locCode === sel ? ' selected' : '') + '>[เส้นวางพาเลท] ' + locCode + ' (พื้นชั้น 1)</option>';
+            }
+          }
+          html += '</optgroup>';
+        }
+        return html;
+      }
+
+      function populateMobPutawayLocationSelect() {
+        const paLocSel = document.getElementById('pa-loc');
+        if (!paLocSel) return;
+        const prevPa = paLocSel.value;
+        paLocSel.innerHTML = buildMobLocationOptionsHtml('-- เลือกพิกัดที่จะจัดเก็บ --', prevPa);
+        if (prevPa && Array.from(paLocSel.options).some(function (o) { return o.value === prevPa; })) {
+          paLocSel.value = prevPa;
+        }
+      }
+
+      let mobFloorLocBgSynced = false;
+      function syncFloorLocationsFromGasBgIfMissing() {
+        if (mobFloorLocBgSynced) return;
+        const hasFloor = (cachedLocations || []).some(function (l) {
+          return getMobZoneGroup((l && l.Zone) || (l && l.Location_ID)) === 'F';
+        });
+        if (hasFloor) return;
+        mobFloorLocBgSynced = true;
+        postGas('getMobileCacheSnapshot', { force: false }).then(function (res) {
+          const snapLocs = (res && res.ok && res.data && Array.isArray(res.data.locations)) ? res.data.locations : [];
+          const floorLocs = snapLocs.filter(function (l) {
+            return getMobZoneGroup((l && l.Zone) || (l && l.Location_ID)) === 'F';
+          });
+          if (floorLocs.length > 0) {
+            const existingIds = {};
+            (cachedLocations || []).forEach(function (l) {
+              if (l && l.Location_ID) existingIds[String(l.Location_ID).trim().toUpperCase()] = true;
+            });
+            floorLocs.forEach(function (fl) {
+              const idUp = String(fl.Location_ID || '').trim().toUpperCase();
+              if (idUp && !existingIds[idUp]) {
+                existingIds[idUp] = true;
+                cachedLocations.push(fl);
+              }
+            });
+            populateMobPutawayLocationSelect();
+            persistMobLocalCache();
+          }
+        }).catch(function () {});
+      }
+
+
       async function handleMobKbfScan(raw) {
         const normalizedRaw = normalizeScannerInput(raw);
         const parsed = parseTwinQrInput(normalizedRaw);
