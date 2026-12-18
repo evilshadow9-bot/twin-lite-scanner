@@ -1505,7 +1505,7 @@
               const product = String(pick('product', 'sku', 'productcode', 'item')).trim();
               const jobId = String(pick('jobid', 'job_id', 'job')).trim();
               const personnel = String(pick('personel', 'personnel', 'operator', 'worker')).trim();
-              const leader = String(pick('leader', 'leader_name', 'leadername', 'supervisor')).trim();
+              const leader = String(pick('leader', 'supervisor')).trim();
               const timeStr = String(pick('time', 'timestamp', 'datetime')).trim();
               const runningRaw = String(pick('runningno', 'running_no', 'runno', 'cartonno')).trim();
               const containerId = String(pick('containerid', 'container_id', 'boxid', 'cartonid')).trim();
@@ -1752,10 +1752,6 @@
         if (!box || !pal) return;
         const st = getMobCartonCompletionStatus(pal);
         const qtyTxt = Number(pal.Qty_OnHand || pal.Qty || 0).toLocaleString('th-TH');
-        const qpcNum = Number(pal.Qty_Per_Carton) || 0;
-        const qpcTxt = qpcNum > 0 ? (' · ' + qpcNum.toLocaleString('th-TH') + ' ชิ้น/ลัง') : '';
-        const leaderTxt = String(pal.Leader || '').trim();
-        const leaderHtml = leaderTxt ? (' · 👷 Leader: <b>' + esc(leaderTxt) + '</b>') : '';
         const qrEsc = String(pal.Pallet_QR || '').replace(/'/g, "\\'");
         let statusBadge = '';
         if (st.isComplete) {
@@ -1778,7 +1774,7 @@
             '<div style="font-size:13px;font-weight:800;color:#7dd3fc;">🏷️ ' + String(pal.Pallet_QR || '-') + '</div>' +
             '<div style="font-size:12px;font-weight:800;color:#4ade80;">รวม ' + qtyTxt + ' ชิ้น' + (ms ? (' · ⚡' + ms + 'ms') : '') + '</div>' +
           '</div>' +
-          '<div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">SO: ' + String(pal.Sale_Order || '-') + ' · ' + String(pal.SKU || '-') + ' · ช่วงลัง: <b>' + st.rangeText + '</b>' + qpcTxt + leaderHtml + '</div>' +
+          '<div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">SO: ' + String(pal.Sale_Order || '-') + ' · ' + String(pal.SKU || '-') + ' · ช่วงลัง: <b>' + st.rangeText + '</b></div>' +
           barHtml +
           statusBadge +
           '<div style="display:flex;gap:6px;margin-top:8px;">' +
@@ -2654,11 +2650,9 @@
                 Container_IDs: cid,
                 Status: 'WAITING_PUTAWAY'
               };
-              // บังคับไม่ระบุ Location_ID และ Slot เด็ดขาดสำหรับรับเข้าลัง KBF และเติม Leader/Qty_Per_Carton ทันที
+              // บังคับไม่ระบุ Location_ID และ Slot เด็ดขาดสำหรับรับเข้าลัง KBF
               palNorm.Location_ID = '';
               palNorm.Slot = '';
-              if (!palNorm.Leader && parsed.leader) palNorm.Leader = parsed.leader;
-              if (!palNorm.Qty_Per_Carton && parsed.qtyPerCarton) palNorm.Qty_Per_Carton = parsed.qtyPerCarton;
               applyMobPalletDelta(palNorm, '');
               scheduleSupaToSheetPull();
               const pill = document.getElementById('m-kbf-count-pill');
@@ -3702,14 +3696,9 @@
             const rawSucc = Array.isArray(d.succeeded) ? d.succeeded : (Array.isArray(d.items) ? d.items : []);
             const rawFail = Array.isArray(d.failed) ? d.failed : [];
             const updPals = [];
-            (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x, idx) {
+            (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x) {
               const np = normalizeDirectSupaPallet(x);
-              if (np) {
-                const srcIt = directItems[idx] || directItems.find(function (di) { return di.pallet_qr && di.pallet_qr === np.Pallet_QR; });
-                if (!np.Leader && srcIt && srcIt.leader) np.Leader = String(srcIt.leader).trim();
-                if (!np.Qty_Per_Carton && srcIt && srcIt.qty_per_carton) np.Qty_Per_Carton = Number(srcIt.qty_per_carton) || '';
-                updPals.push(np);
-              }
+              if (np) updPals.push(np);
             });
             res = {
               ok: true,
