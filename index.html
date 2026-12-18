@@ -3002,7 +3002,10 @@
         if (!url) throw new Error('กรุณาระบุลิงก์ GAS /exec');
         localStorage.setItem(LS_KEY, url);
 
-        const bodyObj = Object.assign({ action: action }, payload || {});
+        const bodyObj = Object.assign(
+          { action: action, pin: (directSupaCfg && directSupaCfg.pin) ? directSupaCfg.pin : '' },
+          payload || {}
+        );
         const res = await fetch(url, {
           method: 'POST',
           redirect: 'follow',
