@@ -821,11 +821,11 @@
       <select id="wave-select"></select>
     </div>
     <div class="mode-tabs" id="mob-mode-tabs">
-      <button type="button" class="mode-tab active-master" id="tab-mode-master">🏷️ Master 4 ขั้น</button>
+      <button type="button" class="mode-tab" id="tab-mode-master" style="display:none !important;">🏷️ Master 4 ขั้น</button>
       <button type="button" class="mode-tab" id="tab-mode-pick">หยิบพาเลท</button>
-      <button type="button" class="mode-tab" id="tab-mode-receive">รับเข้ารอจัดเก็บ</button>
+      <button type="button" class="mode-tab active" id="tab-mode-receive">รับเข้ารอจัดเก็บ</button>
       <button type="button" class="mode-tab" id="tab-mode-putaway">จัดเก็บเข้าพิกัด</button>
-      <button type="button" class="mode-tab" id="tab-mode-count" style="grid-column:span 2;">📋 ตรวจนับสต็อก (Count)</button>
+      <button type="button" class="mode-tab" id="tab-mode-count">📋 ตรวจนับสต็อก (Count)</button>
     </div>
     <div class="status" id="status-msg">กำลังเชื่อมต่อข้อมูลคลัง...</div>
     <div class="cache-sync-bar" id="cache-sync-bar">
@@ -5846,7 +5846,7 @@ function fixThaiMojibake(str) {
           setTimeout(function () { startCamera('environment'); }, 150);
         }
       } else {
-        setMobScanMode('master', false);
+        setMobScanMode('receive', false);
         if (typeof google !== 'undefined' && google.script && google.script.url && typeof google.script.url.getLocation === 'function') {
           google.script.url.getLocation(function (loc) {
             const m = loc && loc.parameter && loc.parameter.mode ? String(loc.parameter.mode).trim().toLowerCase() : '';
