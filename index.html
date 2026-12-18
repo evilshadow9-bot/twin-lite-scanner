@@ -820,7 +820,16 @@
       <label class="lbl">รอบหยิบ (Active Wave)</label>
       <select id="wave-select"></select>
     </div>
-    <div class="mode-tabs" id="mob-mode-tabs">
+    <div id="mob-mode-select-wrap" style="margin:6px 0 8px;">
+      <label class="lbl" for="mob-mode-select" style="margin-top:0;margin-bottom:4px;">โหมดการทำงาน</label>
+      <select id="mob-mode-select" style="width:100%;font-size:15px;font-weight:800;padding:10px 12px;border-radius:10px;background:#0f172a;color:#38bdf8;border:2px solid #38bdf8;">
+        <option value="receive">📦 รับเข้ารอจัดเก็บ</option>
+        <option value="putaway">📍 จัดเก็บเข้าพิกัด (Put-Away)</option>
+        <option value="pick">🛒 หยิบพาเลท</option>
+        <option value="count">📋 ตรวจนับสต็อก (Count)</option>
+      </select>
+    </div>
+    <div class="mode-tabs" id="mob-mode-tabs" style="display:none !important;">
       <button type="button" class="mode-tab" id="tab-mode-master" style="display:none !important;">🏷️ Master 4 ขั้น</button>
       <button type="button" class="mode-tab" id="tab-mode-pick">หยิบพาเลท</button>
       <button type="button" class="mode-tab active" id="tab-mode-receive">รับเข้ารอจัดเก็บ</button>
@@ -5391,8 +5400,14 @@ function fixThaiMojibake(str) {
         const paTab = document.getElementById('tab-mode-putaway');
         if (paTab) paTab.classList.toggle('active-putaway', isPutaway);
         const tabsEl = document.getElementById('mob-mode-tabs');
-        if (tabsEl && (lockTabs === true || isPutaway)) {
-          tabsEl.style.display = 'none';
+        if (tabsEl) tabsEl.style.display = 'none';
+        const modeSelEl = document.getElementById('mob-mode-select');
+        if (modeSelEl && (scanMode === 'receive' || scanMode === 'putaway' || scanMode === 'pick' || scanMode === 'count')) {
+          modeSelEl.value = scanMode;
+        }
+        const modeSelWrap = document.getElementById('mob-mode-select-wrap');
+        if (modeSelWrap && lockTabs === true && isReturnToOpenerMode()) {
+          modeSelWrap.style.display = 'none';
         }
         const waveWrap = document.getElementById('wave-select-wrap');
         if (waveWrap) waveWrap.style.display = (isRecv || isPutaway || isMaster || isCount) ? 'none' : 'block';
@@ -5403,8 +5418,7 @@ function fixThaiMojibake(str) {
         if (titleEl) titleEl.textContent = isCount ? '📋 ตรวจนับสต็อก (Count)' : (isMaster ? '🏷️ Master QR (4 ขั้นอัตโนมัติ)' : (isPutaway ? 'จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'สแกน QR ลังผลิต KBF รับเข้า (รอจัดเก็บ)' : 'Twin Lite — Scanner QR')));
         if (subEl) subEl.textContent = isCount ? 'ยิง Master QR → เทียบยอดระบบทันที → กด "ยอดตรง" หรือกรอกผลต่าง' : (isMaster ? 'ยิงรหัสเดียวจบ 4 ขั้น: รับเข้า → จัดเก็บ → ย้ายพิกัด → เบิกจ่าย' : (isPutaway ? 'แยกจากรับเข้ารอจัดเก็บ · ดึงข้อมูลเดิมมาใส่พิกัด & ช่องพาเลท (ข้อมูลอื่นล็อกไว้)' : (isRecv ? 'รับเข้าเป็นรอจัดเก็บ · กัน containerId ซ้ำอัตโนมัติ' : 'สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)')));
         if (swBtn) {
-          swBtn.style.display = (isPutaway || isMaster || isCount) ? 'none' : 'inline-flex';
-          swBtn.textContent = isRecv ? 'หยิบพาเลท' : 'รับเข้า KBF';
+          swBtn.style.display = 'none';
         }
         if (manualInp) manualInp.placeholder = isCount ? 'กด SCAN ยิง Master QR เพื่อเทียบยอดระบบ' : (isMaster ? 'กด SCAN ยิง Master QR / QR พิกัด / QR ลัง KBF' : (isPutaway ? 'ยิงสแกน / พิมพ์ Pallet QR หรือ QR ลัง KBF ที่รับเข้าแล้ว' : (isRecv ? 'ยิงสแกน / วาง JSON QR ลังผลิต KBF (สะสมทีละลัง)' : 'ยิงสแกน / พิมพ์รหัส Pallet QR, SKU, พิกัด')));
         document.title = isCount ? 'Twin Lite — ตรวจนับสต็อก (Count)' : (isMaster ? 'Twin Lite — Master QR 4 ขั้น' : (isPutaway ? 'Twin Lite — จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'Twin Lite — รับเข้าลังผลิต KBF (รอจัดเก็บ)' : 'Twin Lite — Mobile Scanner QR')));
@@ -5461,6 +5475,12 @@ function fixThaiMojibake(str) {
       document.getElementById('tab-mode-pick').addEventListener('click', function () { setMobScanMode('pick', false); });
       document.getElementById('tab-mode-receive').addEventListener('click', function () { setMobScanMode('receive', false); });
       document.getElementById('tab-mode-putaway').addEventListener('click', function () { setMobScanMode('putaway', false); });
+      const mobModeSelectEl = document.getElementById('mob-mode-select');
+      if (mobModeSelectEl) {
+        mobModeSelectEl.addEventListener('change', function () {
+          setMobScanMode(this.value, false);
+        });
+      }
       document.getElementById('btn-switch-mode').addEventListener('click', function () {
         setMobScanMode(scanMode === 'receive' ? 'pick' : 'receive', false);
       });
