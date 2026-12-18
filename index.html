@@ -791,6 +791,50 @@
       color: #fff !important;
       box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45);
     }
+
+    /* ซ่อนช่อง ยิงรัว: (ใช้ดรอปดาวน์ โหมดการทำงาน แทน) */
+    #batch-options-bar,
+    #batch-options-bar.show {
+      display: none !important;
+    }
+    /* รวมปุ่มด้านบนให้อยู่ 1 แถวแนวนอนพอดีจอ 3.5 นิ้ว BT-A500 */
+    .head-row {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 6px !important;
+    }
+    .head-actions {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      align-items: stretch !important;
+      gap: 4px !important;
+      width: 100% !important;
+    }
+    .head-actions .btn {
+      flex: 1 1 0 !important;
+      min-width: 0 !important;
+      min-height: 30px !important;
+      padding: 4px 3px !important;
+      font-size: 10.5px !important;
+      line-height: 1.15 !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      justify-content: center !important;
+    }
+    .box-count-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #34d399;
+      color: #6ee7b7;
+      font-size: 11.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -801,9 +845,9 @@
         <div class="sub" id="mob-header-sub">สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)</div>
       </div>
       <div class="head-actions">
-        <button class="btn btn-sm btn-slate" id="btn-toggle-direct-supa" type="button" title="ตั้งค่าโหมดยิงตรง Supabase (0.2s)" style="white-space:nowrap;">⚙️ ตั้งค่า Direct</button>
-        <button class="btn btn-sm btn-slate" id="btn-toggle-batch" type="button" title="โหมดยิงรัวเก็บลงคิวแล้วส่งทีเดียว" style="white-space:nowrap;">⚡ ยิงรัว: ปิด</button>
-        <button class="btn btn-sm btn-slate" id="btn-toggle-bta500" type="button" title="สลับโหมดเครื่องสแกน KEYENCE BT-A500 (จอ 3.5 นิ้ว)" style="white-space:nowrap;">🔫 โหมดเครื่องสแกน BT-A500</button>
+        <button class="btn btn-sm btn-slate" id="btn-toggle-direct-supa" type="button" title="ตั้งค่าโหมดยิงตรง Supabase (0.2s)" style="white-space:nowrap;">⚙️Direct</button>
+        <button class="btn btn-sm btn-slate" id="btn-toggle-batch" type="button" title="โหมดยิงรัวเก็บลงคิวแล้วส่งทีเดียว" style="white-space:nowrap;">⚡รัว:ปิด</button>
+        <button class="btn btn-sm btn-slate" id="btn-toggle-bta500" type="button" title="สลับโหมดเครื่องสแกน KEYENCE BT-A500 (จอ 3.5 นิ้ว)" style="white-space:nowrap;">🔫BT-A500</button>
         <button class="btn btn-sm btn-slate" id="btn-switch-mode" type="button" title="สลับโหมด" style="white-space:nowrap;">รับเข้า KBF</button>
         <button class="btn btn-sm btn-slate" id="btn-connect" type="button" title="รีเฟรชข้อมูล">รีเฟรช</button>
         <button class="btn btn-sm btn-slate" id="btn-toggle-cfg" type="button" title="ตั้งค่าลิงก์ /exec" style="display:none;">ตั้งค่า</button>
@@ -821,7 +865,10 @@
       <select id="wave-select"></select>
     </div>
     <div id="mob-mode-select-wrap" style="margin:6px 0 8px;">
-      <label class="lbl" for="mob-mode-select" style="margin-top:0;margin-bottom:4px;">โหมดการทำงาน</label>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+        <label class="lbl" for="mob-mode-select" style="margin:0;">โหมดการทำงาน</label>
+        <span class="box-count-badge" id="mob-top-received-boxes">📦 รับเข้าแล้ว: 0 กล่อง</span>
+      </div>
       <select id="mob-mode-select" style="width:100%;font-size:15px;font-weight:800;padding:10px 12px;border-radius:10px;background:#0f172a;color:#38bdf8;border:2px solid #38bdf8;">
         <option value="receive">📦 รับเข้ารอจัดเก็บ</option>
         <option value="putaway">📍 จัดเก็บเข้าพิกัด (Put-Away)</option>
@@ -1028,7 +1075,7 @@
   <div class="card" id="kbf-receive-card" style="display:none;border:2px solid #38bdf8;">
     <div class="head-row">
       <div style="font-size:14px;font-weight:800;color:#7dd3fc;">รับเข้าพาเลทจาก QR ลังผลิต KBF</div>
-      <span class="pill" id="m-kbf-count-pill">0 ลัง</span>
+      <span class="pill" id="m-kbf-count-pill">0 กล่อง</span>
     </div>
     <div id="m-kbf-so-progress-card" style="display:none;margin-top:8px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1.5px solid #38bdf8;"></div>
     <label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 10px;border-radius:9px;background:rgba(22,163,74,0.18);border:1px solid #4ade80;color:#bbf7d0;font-size:12.5px;font-weight:700;cursor:pointer;">
@@ -1680,7 +1727,7 @@ function fixThaiMojibake(str) {
         const active = isDirectSupabaseReady();
         if (btn) {
           btn.classList.toggle('btn-direct-active', active);
-          btn.textContent = active ? '⚡ Direct 0.2s' : '⚙️ ตั้งค่า Direct';
+          btn.textContent = active ? '⚡Direct' : '⚙️Direct';
         }
         const chk = document.getElementById('chk-direct-supa-enabled');
         const urlEl = document.getElementById('inp-direct-supa-url');
@@ -1921,6 +1968,23 @@ function fixThaiMojibake(str) {
 
       const mobKbfInFlightCids = {};
       let mobKbfAutoCount = 0;
+      function updateMobReceivedBoxCount(palObj) {
+        const topEl = document.getElementById('mob-top-received-boxes');
+        const pillEl = document.getElementById('m-kbf-count-pill');
+        const st = palObj ? getMobCartonCompletionStatus(palObj) : null;
+        if (st && st.totalCartons > 0) {
+          const txt = '📦 รับเข้าแล้ว: ' + st.scannedCount + '/' + st.totalCartons + ' กล่อง';
+          if (topEl) topEl.textContent = txt;
+          if (pillEl) pillEl.textContent = st.scannedCount + ' / ' + st.totalCartons + ' กล่อง';
+        } else if (st && st.scannedCount > 0) {
+          const txt = '📦 รับเข้าแล้ว: ' + st.scannedCount + ' กล่อง';
+          if (topEl) topEl.textContent = txt;
+          if (pillEl) pillEl.textContent = st.scannedCount + ' กล่อง';
+        } else {
+          if (topEl) topEl.textContent = '📦 รับเข้าแล้ว: ' + mobKbfAutoCount + ' กล่อง';
+          if (pillEl) pillEl.textContent = mobKbfAutoCount + ' กล่อง';
+        }
+      }
 
       function isReturnToOpenerMode() {
         return (params.get('returnTo') || '').trim().toLowerCase() === 'opener' &&
@@ -2698,8 +2762,7 @@ function fixThaiMojibake(str) {
               if (!palNorm.Qty_Per_Carton && parsed.qtyPerCarton) palNorm.Qty_Per_Carton = parsed.qtyPerCarton;
               applyMobPalletDelta(palNorm, '');
               scheduleSupaToSheetPull();
-              const pill = document.getElementById('m-kbf-count-pill');
-              if (pill) pill.textContent = '⚡ บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง';
+              updateMobReceivedBoxCount(palNorm);
               renderMobKbfSoProgressCard(palNorm, rpcRes.ms);
               const kbfComp = getMobCartonCompletionStatus(palNorm);
               const leaderTag = palNorm.Leader ? (' · 👷 Leader: ' + palNorm.Leader) : '';
@@ -2770,8 +2833,7 @@ function fixThaiMojibake(str) {
             const ctnNow = Number(savedPal.Carton_Count) || 1;
             const totNow = Number(savedPal.Total_Cartons) || Number(parsed.totalCartons) || 0;
             const totalQtyNow = Number(savedPal.Qty_OnHand) || autoQty;
-            const pill = document.getElementById('m-kbf-count-pill');
-            if (pill) pill.textContent = totNow > 0 ? (ctnNow + ' / ' + totNow + ' ลัง') : ('บันทึกแล้ว ' + mobKbfAutoCount + ' ลัง');
+            updateMobReceivedBoxCount(savedPal);
             beep(1240, 140);
             if (isComplete || isConsolidatedMob) setTimeout(function () { beep(1480, 160); }, 150);
             // ซิงก์ข้อมูลกลับหน้าหลักเบื้องหลังโดยค้างอยู่หน้าสแกนเดิม + เปิดกล้องค้างไว้ให้ยิงลังถัดไปเรื่อยๆ
@@ -3550,7 +3612,7 @@ function fixThaiMojibake(str) {
         const optsBar = document.getElementById('batch-options-bar');
         if (btn) {
           btn.classList.toggle('btn-batch-active', batchMode);
-          btn.textContent = batchMode ? '⚡ ยิงรัว: เปิด' : '⚡ ยิงรัว: ปิด';
+          btn.textContent = batchMode ? '⚡รัว:เปิด' : '⚡รัว:ปิด';
         }
         if (optsBar) optsBar.classList.toggle('show', batchMode);
         if (batchMode) {
@@ -3788,9 +3850,18 @@ function fixThaiMojibake(str) {
             applyMobPalletDelta(null, res.removedQrs);
           }
           if (Array.isArray(res.updatedPallets)) {
+            let lastUpPal = null;
             res.updatedPallets.forEach(function (upPal) {
-              if (upPal && upPal.Pallet_QR) applyMobPalletDelta(upPal, '');
+              if (upPal && upPal.Pallet_QR) {
+                applyMobPalletDelta(upPal, '');
+                lastUpPal = upPal;
+              }
             });
+            if (actMode === 'receive' && succeededList.length > 0) {
+              mobKbfAutoCount += succeededList.length;
+              updateMobReceivedBoxCount(lastUpPal);
+              if (lastUpPal) renderMobKbfSoProgressCard(lastUpPal, directMs);
+            }
           }
 
           // สร้างแผนที่เหตุผลผิดพลาดเฉพาะรายการที่ส่งรอบนี้ (คงรายการที่ยิงเข้ามาใหม่ระหว่างส่งไว้ครบ!)
@@ -4275,7 +4346,7 @@ function fixThaiMojibake(str) {
         const btn = document.getElementById('btn-toggle-bta500');
         if (btn) {
           btn.classList.toggle('btn-bta500-active', btA500Mode);
-          btn.textContent = btA500Mode ? '🔫 โหมด BT-A500: เปิด' : '🔫 โหมดเครื่องสแกน BT-A500';
+          btn.textContent = btA500Mode ? '🔫BT-A500' : '🔫มือถือ';
         }
         if (btA500Mode) {
           stopCamera();
