@@ -1483,8 +1483,36 @@
         return text;
       }
 
+
+const CP1252_REV_TH_ = {
+  0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85,
+  0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A,
+  0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92,
+  0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+  0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C,
+  0x017E: 0x9E, 0x0178: 0x9F
+};
+function fixThaiMojibake(str) {
+  const s = String(str === undefined || str === null ? '' : str);
+  if (!s || (s.indexOf('à¸') === -1 && s.indexOf('à¹') === -1)) return s;
+  try {
+    let pct = '';
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      let b = -1;
+      if (code <= 0xFF) b = code;
+      else if (Object.prototype.hasOwnProperty.call(CP1252_REV_TH_, code)) b = CP1252_REV_TH_[code];
+      else return s;
+      pct += '%' + (b < 16 ? '0' : '') + b.toString(16);
+    }
+    const decoded = decodeURIComponent(pct);
+    if (/[\u0E00-\u0E7F]/.test(decoded)) return decoded;
+  } catch (e) {}
+  return s;
+}
+
       function parseTwinQrInput(raw) {
-        const text = normalizeScannerInput(raw);
+        const text = fixThaiMojibake(normalizeScannerInput(raw));
         if (!text) return { type: 'empty', raw: '', code: '' };
         const startIdx = text.indexOf('{');
         const endIdx = text.lastIndexOf('}');
@@ -1754,7 +1782,7 @@
         const qtyTxt = Number(pal.Qty_OnHand || pal.Qty || 0).toLocaleString('th-TH');
         const qpcNum = Number(pal.Qty_Per_Carton) || 0;
         const qpcTxt = qpcNum > 0 ? (' · ' + qpcNum.toLocaleString('th-TH') + ' ชิ้น/ลัง') : '';
-        const leaderTxt = String(pal.Leader || '').trim();
+        const leaderTxt = fixThaiMojibake(String(pal.Leader || '').trim());
         const leaderHtml = leaderTxt ? (' · 👷 Leader: <b>' + esc(leaderTxt) + '</b>') : '';
         const qrEsc = String(pal.Pallet_QR || '').replace(/'/g, "\\'");
         let statusBadge = '';
@@ -1828,7 +1856,7 @@
           Carton_Count: Number(pick('Carton_Count', 'carton_count')) || '',
           Total_Cartons: Number(pick('Total_Cartons', 'total_cartons')) || '',
           Packing_Range: String(pick('Packing_Range', 'packing_range')).trim(),
-          Leader: String(pick('Leader', 'leader')).trim(),
+          Leader: fixThaiMojibake(String(pick('Leader', 'leader')).trim()),
           Container_IDs: String(pick('Container_IDs', 'container_ids')).trim(),
           Scanned_Cartons: String(pick('Scanned_Cartons', 'scanned_cartons')).trim(),
           Status: loc ? 'STORED' : 'WAITING_PUTAWAY',
