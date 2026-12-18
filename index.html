@@ -875,6 +875,11 @@
         <option value="pick">🛒 หยิบพาเลท</option>
         <option value="count">📋 ตรวจนับสต็อก (Count)</option>
       </select>
+      <div id="mob-max-cartons-bar" style="display:flex;align-items:center;gap:5px;margin-top:6px;padding:5px 7px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid #334155;">
+        <label for="m-kbf-max-cartons" style="font-size:11px;font-weight:700;color:#cbd5e1;white-space:nowrap;margin:0;">ลัง/เลท:</label>
+        <input id="m-kbf-max-cartons" type="number" min="0" max="999" inputmode="numeric" placeholder="0=ไม่จำกัด" style="width:74px;flex:0 0 74px;margin:0;padding:4px 5px;font-size:13px;font-weight:800;text-align:center;border-color:#38bdf8;min-height:30px;">
+        <button type="button" id="btn-mob-new-pallet" class="btn btn-sm btn-warning" style="flex:1;min-width:0;min-height:30px;padding:4px 6px;font-size:11px;font-weight:800;white-space:nowrap;">📦 ปิดเลท/ขึ้นเลทใหม่</button>
+      </div>
     </div>
     <div class="mode-tabs" id="mob-mode-tabs" style="display:none !important;">
       <button type="button" class="mode-tab" id="tab-mode-pick">หยิบพาเลท</button>
@@ -1900,13 +1905,45 @@ function fixThaiMojibake(str) {
         };
       }
 
+      const LS_MAX_CARTONS_KEY = 'TWINLITE_MAX_CARTONS_PER_PALLET';
+      function getMobMaxCartonsPerPallet() {
+        const inp = document.getElementById('m-kbf-max-cartons');
+        const v = inp ? parseInt(String(inp.value || '').trim(), 10) : 0;
+        return (!isNaN(v) && v > 0) ? v : 0;
+      }
+      let mobForceNewPalletNext = false;
+      function syncMobNewPalletBtnUI() {
+        const btn = document.getElementById('btn-mob-new-pallet');
+        if (!btn) return;
+        if (mobForceNewPalletNext) {
+          btn.style.background = '#16a34a';
+          btn.style.borderColor = '#4ade80';
+          btn.style.color = '#fff';
+          btn.textContent = '🆕 รอยิงขึ้นเลทใหม่ (แตะยกเลิก)';
+        } else {
+          btn.style.background = '';
+          btn.style.borderColor = '';
+          btn.style.color = '';
+          btn.textContent = '📦 ปิดเลท/ขึ้นเลทใหม่';
+        }
+      }
+      function syncMobMaxCartonsHint() {
+        syncMobNewPalletBtnUI();
+      }
+
       function buildDirectReceiveItem(rawQr, qtyHint, scannedAt) {
         const clean = normalizeScannerInput(rawQr);
         const parsed = parseTwinQrInput(clean);
         if (parsed.type === 'kbf_carton') {
           const cid = parsed.containerId || (parsed.jobId && parsed.runningNo ? (parsed.jobId + '-' + parsed.runningNo) : '');
           const qpc = parsed.qtyPerCarton > 0 ? parsed.qtyPerCarton : (Number(qtyHint) || 1);
-          const autoQr = buildMobNextPalletQrFromSo(parsed.saleOrder) || '';
+          const maxPerPal = getMobMaxCartonsPerPallet();
+          const forceNewPal = !!mobForceNewPalletNext;
+          if (forceNewPal) {
+            mobForceNewPalletNext = false;
+            syncMobNewPalletBtnUI();
+          }
+          const autoQr = ((maxPerPal > 0 || forceNewPal) && parsed.saleOrder) ? '' : (buildMobNextPalletQrFromSo(parsed.saleOrder) || '');
           return {
             qr: clean,
             pallet_qr: autoQr,
@@ -1917,11 +1954,10 @@ function fixThaiMojibake(str) {
             qty_per_carton: qpc,
             carton_count: 1,
             total_cartons: parsed.totalCartons || 0,
+            max_cartons_per_pallet: maxPerPal,
+            force_new_pallet: forceNewPal,
             total_qty: qpc,
-            packing_range: (function () {
-              const r = String(parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1')).trim();
-              return (r && r.indexOf('/') === -1 && Number(parsed.totalCartons) > 0) ? (r + '/' + Number(parsed.totalCartons)) : r;
-            })(),
+            packing_range: parsed.runningNo || (typeof parsed.runningNum === 'number' ? String(parsed.runningNum) : '1'),
             location_id: '',
             slot: '',
             leader: parsed.leader || '',
@@ -1955,7 +1991,13 @@ function fixThaiMojibake(str) {
         const topEl = document.getElementById('mob-top-received-boxes');
         const pillEl = document.getElementById('m-kbf-count-pill');
         const st = palObj ? getMobCartonCompletionStatus(palObj) : null;
-        if (st && st.totalCartons > 0) {
+        const maxPalLim = getMobMaxCartonsPerPallet();
+        const palSeqTag = (palObj && palObj.Pallet_QR && /-(\d+)$/.test(String(palObj.Pallet_QR))) ? (' (เลท ' + String(palObj.Pallet_QR).match(/-(\d+)$/)[1] + ')') : '';
+        if (maxPalLim > 0 && st && st.scannedCount > 0) {
+          const txt = '📦 เลทนี้: ' + st.scannedCount + '/' + maxPalLim + ' กล่อง' + palSeqTag;
+          if (topEl) topEl.textContent = txt;
+          if (pillEl) pillEl.textContent = st.scannedCount + ' / ' + maxPalLim + ' กล่อง' + palSeqTag;
+        } else if (st && st.totalCartons > 0) {
           const txt = '📦 รับเข้าแล้ว: ' + st.scannedCount + '/' + st.totalCartons + ' กล่อง';
           if (topEl) topEl.textContent = txt;
           if (pillEl) pillEl.textContent = st.scannedCount + ' / ' + st.totalCartons + ' กล่อง';
@@ -3359,12 +3401,6 @@ function fixThaiMojibake(str) {
             const d = rpcRes.data || {};
             const rawSucc = Array.isArray(d.succeeded) ? d.succeeded : (Array.isArray(d.items) ? d.items : []);
             const rawFail = Array.isArray(d.failed) ? d.failed : [];
-            const rawDups = Array.isArray(d.duplicates) ? d.duplicates : [];
-            if (rawDups.length > 0) {
-              if (typeof playBatchWarnBeep === 'function') playBatchWarnBeep(); else beep(260, 220);
-              const dupMsg = (rawDups[0] && rawDups[0].reason) ? rawDups[0].reason : ('พบลังยิงซ้ำ ' + rawDups.length + ' รายการ (ไม่บวกซ้ำ)');
-              setStatus('⚠️ ' + dupMsg, 'err');
-            }
             const updPals = [];
             (Array.isArray(d.updatedPallets) ? d.updatedPallets : rawSucc).forEach(function (x, idx) {
               const np = normalizeDirectSupaPallet(x);
@@ -3375,15 +3411,12 @@ function fixThaiMojibake(str) {
                 updPals.push(np);
               }
             });
-            const mergedFailed = rawFail.map(function (f) {
-              return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
-            }).concat(rawDups.map(function (dp) {
-              return { qr: String(dp.qr || dp.container_id || dp.pallet_qr || '').trim(), reason: '⚠️ ซ้ำ (ไม่บวกซ้ำ): ' + String(dp.reason || 'ลังนี้ถูกยิงไปแล้ว') };
-            }));
             res = {
               ok: true,
-              succeeded: rawSucc.length > 0 ? rawSucc : ((rawFail.length === 0 && rawDups.length === 0) ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
-              failed: mergedFailed,
+              succeeded: rawSucc.length > 0 ? rawSucc : (rawFail.length === 0 ? batchToSend.map(function (it) { return { qr: it.qr }; }) : []),
+              failed: rawFail.map(function (f) {
+                return { qr: String(f.qr || f.pallet_qr || f.raw_qr || '').trim(), reason: String(f.reason || f.error || 'ประมวลผลไม่สำเร็จ') };
+              }),
               updatedPallets: updPals,
               removedQrs: Array.isArray(d.removedQrs) ? d.removedQrs : []
             };
@@ -5055,6 +5088,8 @@ function fixThaiMojibake(str) {
         const countWrap = document.getElementById('mob-count-wrap');
         if (countWrap) countWrap.style.display = isCount ? 'block' : 'none';
         document.getElementById('kbf-receive-card').style.display = isRecv ? 'block' : 'none';
+        const maxBarEl = document.getElementById('mob-max-cartons-bar');
+        if (maxBarEl) maxBarEl.style.display = isRecv ? 'flex' : 'none';
         document.getElementById('putaway-card').style.display = isPutaway ? 'block' : 'none';
         const mainBasketBtn = document.getElementById('btn-main-open-basket');
         if (mainBasketBtn && mainBasketBtn.parentNode) {
@@ -5100,6 +5135,33 @@ function fixThaiMojibake(str) {
       if (mobModeSelectEl) {
         mobModeSelectEl.addEventListener('change', function () {
           setMobScanMode(this.value, false);
+        });
+      }
+      const maxCartonsInp = document.getElementById('m-kbf-max-cartons');
+      if (maxCartonsInp) {
+        try {
+          const savedMax = localStorage.getItem(LS_MAX_CARTONS_KEY);
+          if (savedMax && parseInt(savedMax, 10) > 0) maxCartonsInp.value = String(parseInt(savedMax, 10));
+        } catch (e) {}
+        syncMobMaxCartonsHint();
+        maxCartonsInp.addEventListener('input', function () {
+          const n = getMobMaxCartonsPerPallet();
+          try { localStorage.setItem(LS_MAX_CARTONS_KEY, n > 0 ? String(n) : ''); } catch (e) {}
+          syncMobMaxCartonsHint();
+        });
+      }
+      const btnMobNewPal = document.getElementById('btn-mob-new-pallet');
+      if (btnMobNewPal) {
+        btnMobNewPal.addEventListener('click', function () {
+          mobForceNewPalletNext = !mobForceNewPalletNext;
+          syncMobNewPalletBtnUI();
+          if (mobForceNewPalletNext) {
+            beep(1180, 90);
+            setStatus('🆕 พร้อมขึ้นพาเลทใหม่แล้ว! ยิง QR ลังถัดไปเพื่อสร้างรหัสพาเลทใหม่ (-02, -03) ทันที', 'ok');
+          } else {
+            setStatus('ยกเลิกการขึ้นพาเลทใหม่ — ยิงสะสมลงพาเลทเดิมต่อได้ตามปกติ', 'ok');
+          }
+          setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
         });
       }
       document.getElementById('btn-switch-mode').addEventListener('click', function () {
