@@ -1865,8 +1865,37 @@ function normalizeDirectSupaPallet(raw) {
   Container_IDs: String(pick('Container_IDs', 'container_ids')).trim(),
   Scanned_Cartons: String(pick('Scanned_Cartons', 'scanned_cartons')).trim(),
   Status: loc ? 'STORED' : 'WAITING_PUTAWAY',
-  Updated_At: String(pick('Updated_At', 'updated_at')).trim()
+  Updated_At: formatMobBangkokDateTime(pick('Updated_At', 'updated_at'))
  };
+}
+
+function formatMobBangkokDateTime(raw) {
+ if (raw === null || raw === undefined) return '';
+ const s = String(raw).trim();
+ if (!s || s === '-') return s;
+ if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(:\d{2})?$/.test(s)) return s;
+ let norm = s;
+ if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(norm)) norm = norm.replace(/\s+/, 'T');
+ norm = norm.replace(/([+-]\d{2})$/, '$1:00');
+ const d = new Date(norm);
+ if (isNaN(d.getTime())) return s;
+ try {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+   timeZone: 'Asia/Bangkok',
+   year: 'numeric', month: '2-digit', day: '2-digit',
+   hour: '2-digit', minute: '2-digit', second: '2-digit',
+   hour12: false
+  }).formatToParts(d);
+  const map = {};
+  parts.forEach(function (p) { map[p.type] = p.value; });
+  const hh = map.hour === '24' ? '00' : (map.hour || '00');
+  return map.year + '-' + map.month + '-' + map.day + ' ' + hh + ':' + map.minute + ':' + map.second;
+ } catch (e) {
+  const th = new Date(d.getTime() + 7 * 3600 * 1000);
+  const pad = function (n) { return n < 10 ? ('0' + n) : String(n); };
+  return th.getUTCFullYear() + '-' + pad(th.getUTCMonth() + 1) + '-' + pad(th.getUTCDate()) + ' ' +
+   pad(th.getUTCHours()) + ':' + pad(th.getUTCMinutes()) + ':' + pad(th.getUTCSeconds());
+ }
 }
 const LS_MAX_CARTONS_KEY = 'TWINLITE_MAX_CARTONS_PER_PALLET';
 function getMobMaxCartonsPerPallet() {
@@ -2643,6 +2672,12 @@ async function postGas(action, payload) {
    let fnName = '';
    let args = [];
    if (action === 'bootstrap') { fnName = 'getBootstrapData'; args = [{ force: !!(payload && payload.force), lite: true }]; }
+   else if (action === 'getMobileCacheSnapshot') { fnName = 'getMobileCacheSnapshot'; args = [{ force: !!(payload && payload.force) }]; }
+   else if (action === 'ping') { fnName = 'ping'; args = []; }
+   else if (action === 'syncSupabaseToSheet') { fnName = 'syncSupabaseToSheet'; args = []; }
+   else if (action === 'batchProcessScans') { fnName = 'batchProcessScans'; args = [(payload && payload.data) || payload || {}]; }
+   else if (action === 'submitCycleCount') { fnName = 'submitCycleCount'; args = [(payload && payload.data) || payload || {}]; }
+   else if (action === 'getReceiveHistory') { fnName = 'getReceiveHistory'; args = [(payload && payload.data) || payload || {}]; }
    else if (action === 'lookupScan') { fnName = 'lookupScanForWave'; args = [payload.waveId, payload.scanCode]; }
    else if (action === 'confirmPick') { fnName = 'confirmPick'; args = [payload.data || {}]; }
    else if (action === 'quickScanToBasket') { fnName = 'quickScanToBasket'; args = [payload.data || {}]; }
@@ -2703,9 +2738,8 @@ let lastCacheSyncText = '';
 let cacheSnapInFlight = false;
 
 function formatClockNow() {
- const d = new Date();
- const pad = function (n) { return n < 10 ? ('0' + n) : String(n); };
- return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+ const full = formatMobBangkokDateTime(new Date().toISOString());
+ return full.length >= 19 ? full.slice(11, 19) : full;
 }
 
 function updateCacheMetaLabel(extraTag) {
@@ -4515,7 +4549,7 @@ document.getElementById('btn-pa-confirm').addEventListener('click', async functi
      Location_ID: locId,
      Slot: slot,
      Status: String(pal.Status || '').trim() === 'คืนพาเลท' ? 'คืนพาเลท' : 'IN_STOCK',
-     Updated_At: new Date().toISOString().slice(0, 19).replace('T', ' ')
+     Updated_At: formatMobBangkokDateTime(new Date().toISOString())
     });
     scheduleSupaToSheetPull();
     finishPutawaySuccess(updatedPal, rpcRes.ms || 1);
