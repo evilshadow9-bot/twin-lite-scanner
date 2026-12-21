@@ -956,9 +956,9 @@ body.has-batch-dock {
   </div>
   <!-- Instant Scanner / Hardware Trigger Input (Pinned at top for 320x480 BT-A500) -->
   <div class="btn-row" id="scan-input-bar" style="margin-top:0;flex-wrap:nowrap;align-items:stretch;">
-   <input id="m-manual-code" placeholder="ยิงสแกน / วาง PLT-... หรือ JSON ลังผลิต KBF" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-top:0;flex:1;min-width:0;border-color:#38bdf8;">
+   <input id="m-manual-code" placeholder="ยิงสแกน / คีย์เลข SO / PLT-... หรือ JSON ลังผลิต KBF" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-top:0;flex:1;min-width:0;border-color:#38bdf8;">
    <button class="btn btn-slate btn-kb-toggle" id="btn-toggle-softkb" type="button" title="เปิด/ปิดแป้นพิมพ์บนจอชั่วคราว">⌨️</button>
-   <button class="btn btn-primary" id="btn-m-manual" type="button" style="flex:0 0 auto;min-width:64px;min-height:42px;padding:6px 10px;">ค้นหา</button>
+   <button class="btn btn-primary" id="btn-m-manual" type="button" style="flex:0 0 auto;min-width:64px;min-height:42px;padding:6px 10px;">ส่ง</button>
   </div>
   <div class="btn-row" style="margin-top:8px;">
    <button class="btn btn-success btn-xl" id="btn-main-open-basket" type="button">ลงตะกร้าแยกออเดอร์</button>
@@ -2521,6 +2521,39 @@ async function handleMobKbfScan(raw) {
  setStatus('เพิ่มลัง ' + cid + ' แล้ว (สะสม ' + mobKbfCartons.length + ' ลัง = ' + document.getElementById('m-kbf-qty').value + ' ชิ้น)', 'ok');
 }
 
+function normalizeMobSoInput(raw) {
+ const s = String(raw || '').trim().toUpperCase();
+ if (!s) return '';
+ const m = s.match(/^SO[-_\s]*([A-Z0-9]+)$/i);
+ if (m) return m[1];
+ return /^[0-9]{4,}$/.test(s) ? s : '';
+}
+
+function palletMatchesMobSo(p, soNorm) {
+ if (!p || !soNorm) return false;
+ const soField = String(p.Sale_Order || '').trim().toUpperCase();
+ if (soField) {
+  const parts = soField.split(/[\s,;]+/).filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+   const pNorm = parts[i].replace(/^SO[-_\s]*/i, '');
+   if (pNorm === soNorm || parts[i] === soNorm || parts[i] === ('SO' + soNorm)) return true;
+  }
+ }
+ const qrUp = String(p.Pallet_QR || '').trim().toUpperCase();
+ if (qrUp && (qrUp.indexOf('PLT-SO' + soNorm) === 0 || qrUp.indexOf('SO' + soNorm) === 0)) return true;
+ return false;
+}
+
+function findMobPalletsBySo(rawInput) {
+ const soNorm = normalizeMobSoInput(rawInput);
+ if (!soNorm) return [];
+ const hits = cachedPallets.filter(function (p) {
+  return (Number(p.Qty_OnHand !== undefined ? p.Qty_OnHand : p.Qty) || 0) > 0 && palletMatchesMobSo(p, soNorm);
+ });
+ if (hits.length > 0) return hits;
+ return cachedPallets.filter(function (p) { return palletMatchesMobSo(p, soNorm); });
+}
+
 function renderInstantPalletCard(code) {
  const parsed = parseTwinQrInput(code);
  const upper = (parsed.type === 'kbf_carton' ? (parsed.product || parsed.containerId) : parsed.code).trim().toUpperCase();
@@ -2548,6 +2581,10 @@ function renderInstantPalletCard(code) {
   found = cachedPallets.filter(function (p) {
    return (Number(p.Qty_OnHand) || 0) > 0 && parseCidList(p.Container_IDs).some(function (c) { return c.toUpperCase() === kbfCidUp; });
   });
+ }
+ if (found.length === 0) {
+  const soHits = findMobPalletsBySo(parsed.type === 'kbf_carton' ? (parsed.saleOrder || code) : code);
+  if (soHits.length > 0) found = soHits;
  }
  if (found.length === 0) {
   found = cachedPallets.filter(function (p) {
@@ -3597,20 +3634,27 @@ async function lookupCode(code) {
   return;
  }
  if (isReturnToOpenerMode()) {
+  const soPalRet = findMobPalletsBySo(clean)[0] || null;
+  const sendCode = (soPalRet && soPalRet.Pallet_QR) ? soPalRet.Pallet_QR : clean;
   beep(1080, 120);
-  returnToOpener('TWIN_PICK_SCAN', { code: clean }, 'สแกนพบ ' + clean + ' — กำลังเด้งกลับหน้าเดิม...');
+  returnToOpener(
+   'TWIN_PICK_SCAN',
+   { code: sendCode, rawCode: clean, autoConfirm: true },
+   'พบ ' + sendCode + ' — กำลังยืนยันหยิบอัตโนมัติในหน้าระบบ...'
+  );
   return;
  }
  const parsedPick = parseTwinQrInput(clean);
  let matchedPallet = renderInstantPalletCard(clean);
  lastMatchedPallet = matchedPallet || null;
  if (matchedPallet) beep(920, 90);
+ const resolvedLookupCode = (matchedPallet && matchedPallet.Pallet_QR) ? String(matchedPallet.Pallet_QR).trim() : clean;
  // โหมด Direct Supabase (0.2s): เช็คพาเลทตรงจาก Supabase RPC พร้อมแสดงความเร็วเป็น ms
  if (isDirectSupabaseReady()) {
   try {
    const rpcLookup = await callSupabaseRpc('rpc_fast_lookup_pallet', {
     p_pin: directSupaCfg.pin,
-    p_qr: clean
+    p_qr: resolvedLookupCode
    });
    const freshPal = normalizeDirectSupaPallet(rpcLookup.data);
    if (freshPal) {
@@ -3623,7 +3667,7 @@ async function lookupCode(code) {
     beep(300, 140);
     setStatus('⚡ ' + rpcLookup.ms + ' ms · ไม่พบข้อมูลพาเลทสำหรับ ' + clean, 'err');
    } else {
-    setStatus('⚡ ' + rpcLookup.ms + ' ms · แสดงข้อมูล ' + clean + ' แล้ว', 'ok');
+    setStatus('⚡ ' + rpcLookup.ms + ' ms · แสดงข้อมูล ' + resolvedLookupCode + ' แล้ว', 'ok');
    }
   } catch (directErr) {
    if (directErr && directErr.isAuthOrPin) {
@@ -3644,32 +3688,28 @@ async function lookupCode(code) {
  }
  const waveId = waveSel.value;
  if (!waveId) {
-  setStatus(matchedPallet ? ('แสดงข้อมูล ' + clean + ' แล้ว (ยังไม่ได้เลือกรอบหยิบ)') : ('ไม่พบข้อมูลสำหรับ ' + clean), matchedPallet ? 'ok' : 'err');
+  setStatus(matchedPallet ? ('แสดงข้อมูล ' + resolvedLookupCode + ' แล้ว (ยังไม่ได้เลือกรอบหยิบ)') : ('ไม่พบข้อมูลสำหรับ ' + clean), matchedPallet ? 'ok' : 'err');
   setTimeout(function () { focusMobManualScanIfDesktop(false); }, 60);
   return;
  }
- setStatus('แสดงข้อมูล ' + clean + ' · กำลังตรวจตะกร้ารอบหยิบ...');
+ const waveScanKey = (matchedPallet && matchedPallet.Pallet_QR) ? String(matchedPallet.Pallet_QR).trim() : clean;
+ setStatus('แสดงข้อมูล ' + waveScanKey + ' · กำลังตรวจตะกร้าและยืนยันหยิบอัตโนมัติ...');
  try {
-  const res = await postGas('lookupScan', { waveId: waveId, scanCode: clean });
+  const res = await postGas('lookupScan', { waveId: waveId, scanCode: waveScanKey });
   if (res && res.ok && res.data && res.data.matches && res.data.matches.length > 0) {
    const m = res.data.matches[0];
    currentMatch = m;
-   beep(1040, 120);
    document.getElementById('m-basket').textContent = 'ใส่ตะกร้าที่ #' + m.basketNo + ' (' + m.channel + ')';
    document.getElementById('m-info').textContent = 'ออเดอร์: ' + m.orderId + ' | ' + m.sku + ' — ' + m.productName + ' (พิกัด ' + m.locationId + ' · ' + m.palletQr + ')';
-   document.getElementById('m-qty').value = m.suggestedQty || m.qtyRemaining;
-   document.getElementById('confirm-card').style.display = 'block';
-   setStatus(
-    btA500Mode
-     ? ('พบรายการค้างหยิบ! กดปุ่ม ENT หรือแตะยืนยันใส่ตะกร้า #' + m.basketNo + ' ได้เลย')
-     : ('พบรายการค้างหยิบ! แตะยืนยันใส่ตะกร้า #' + m.basketNo + ' ได้เลย'),
-    'ok'
-   );
+   const autoQty = Math.max(1, Number(m.suggestedQty || m.qtyRemaining) || 1);
+   document.getElementById('m-qty').value = autoQty;
+   // ยืนยันหยิบใส่ตะกร้าอัตโนมัติทันที ไม่ต้องกดปุ่มยืนยันซ้ำ
+   await executeMobileConfirmPick(true);
   } else {
    document.getElementById('confirm-card').style.display = 'none';
    currentMatch = null;
    if (matchedPallet) {
-    setStatus('แสดงข้อมูล ' + clean + ' แล้ว (ไม่มีรายการค้างหยิบในรอบนี้)', 'ok');
+    setStatus('แสดงข้อมูล ' + waveScanKey + ' แล้ว (ไม่มีรายการค้างหยิบในรอบนี้)', 'ok');
    } else {
     beep(300, 160);
     setStatus((res && res.error) ? res.error : ('ไม่พบรายการค้างหยิบในรอบนี้สำหรับ ' + clean), 'err');
@@ -4153,17 +4193,22 @@ document.getElementById('btn-m-cancel').addEventListener('click', function () {
  currentMatch = null;
  setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
 });
-document.getElementById('btn-m-confirm').addEventListener('click', async function () {
- if (!currentMatch) return;
+let mobConfirmPickInFlight = false;
+async function executeMobileConfirmPick(isAuto) {
+ if (!currentMatch || mobConfirmPickInFlight) return;
+ mobConfirmPickInFlight = true;
  const btn = document.getElementById('btn-m-confirm');
- btn.disabled = true;
+ if (btn) btn.disabled = true;
  try {
-  const qty = Math.max(1, Number(document.getElementById('m-qty').value) || currentMatch.qtyRemaining || 1);
+  const qty = Math.max(1, Number(document.getElementById('m-qty').value) || currentMatch.suggestedQty || currentMatch.qtyRemaining || 1);
+  if (isAuto) {
+   setStatus('ยืนยันหยิบใส่ตะกร้า #' + currentMatch.basketNo + ' (' + qty + ' ชิ้น) อัตโนมัติ...');
+  }
   const res = await postGas('confirmPick', {
    data: {
     itemId: currentMatch.itemId,
     qty: qty,
-    pickerName: 'Mobile-Live',
+    pickerName: btA500Mode ? 'BT-A500' : 'Mobile-Live',
     palletQr: currentMatch.palletQr,
     locationId: currentMatch.locationId
    }
@@ -4194,17 +4239,22 @@ document.getElementById('btn-m-confirm').addEventListener('click', async functio
   } else {
    setStatus(
     res.data.orderCompleted
-     ? ('ตะกร้า #' + res.data.basketNo + ' ครบทุกชิ้นแล้ว (' + (res.data.greenCount || 1) + '/10) → ช่องถัดไป #' + (res.data.nextOpenBasketNo || ''))
-     : 'ยืนยันหยิบใส่ตะกร้า #' + res.data.basketNo + ' เรียบร้อย',
+     ? ('ยืนยันอัตโนมัติแล้ว: ตะกร้า #' + res.data.basketNo + ' ครบทุกชิ้น (' + (res.data.greenCount || 1) + '/10) → ช่องถัดไป #' + (res.data.nextOpenBasketNo || ''))
+     : ('ยืนยันหยิบใส่ตะกร้า #' + res.data.basketNo + ' อัตโนมัติเรียบร้อย'),
     'ok'
    );
   }
  } catch (e) {
+  beep(240, 200);
   setStatus('ผิดพลาด: ' + e.message, 'err');
  } finally {
-  btn.disabled = false;
+  mobConfirmPickInFlight = false;
+  if (btn) btn.disabled = false;
   setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
  }
+}
+document.getElementById('btn-m-confirm').addEventListener('click', function () {
+ executeMobileConfirmPick(false);
 });
 let selectedQuickPallet = null;
 
@@ -4316,6 +4366,8 @@ function findExistingPalletForPutaway(rawInput) {
   return (Number(p.Qty_OnHand) || 0) > 0 && String(p.Pallet_QR || '').trim().toUpperCase() === upper;
  });
  if (byQr) return byQr;
+ const bySo = findMobPalletsBySo(clean)[0];
+ if (bySo) return bySo;
  const byRawCid = cachedPallets.find(function (p) {
   return (Number(p.Qty_OnHand) || 0) > 0 && parseCidList(p.Container_IDs).some(function (x) { return x.toUpperCase() === cleanUp; });
  });
