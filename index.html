@@ -834,6 +834,72 @@ body.has-batch-dock {
  font-weight: 800;
  white-space: nowrap;
 }
+.mode-tab.active-movemerge {
+ background: #7c3aed;
+ border-color: #a78bfa;
+ color: #fff;
+}
+.btn-mm-active {
+ background: #7c3aed !important;
+ border-color: #c4b5fd !important;
+ color: #fff !important;
+}
+.mm-sub-tabs {
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 6px;
+ margin: 8px 0 6px;
+}
+.mm-sub-tab {
+ min-height: 36px;
+ border-radius: 9px;
+ border: 1px solid #475569;
+ background: #0f172a;
+ color: #cbd5e1;
+ font-family: inherit;
+ font-size: 12.5px;
+ font-weight: 800;
+ cursor: pointer;
+ padding: 5px 8px;
+}
+.mm-sub-tab.active {
+ background: #7c3aed;
+ border-color: #c4b5fd;
+ color: #fff;
+}
+.mm-box {
+ background: #0f172a;
+ border: 1px solid #334155;
+ border-radius: 10px;
+ padding: 8px 10px;
+ margin-top: 6px;
+ font-size: 12px;
+ line-height: 1.45;
+ color: #cbd5e1;
+}
+.mm-box.filled {
+ border-color: #a78bfa;
+ background: rgba(124, 58, 237, 0.14);
+}
+.mm-box.ready {
+ border-color: #22c55e;
+ background: rgba(22, 163, 74, 0.16);
+ color: #dcfce7;
+}
+.mm-box.err {
+ border-color: #ef4444;
+ background: rgba(220, 38, 38, 0.18);
+ color: #fecaca;
+}
+body.bta500-mode .mm-sub-tab {
+ min-height: 32px;
+ font-size: 11.5px;
+ padding: 4px 6px;
+}
+body.bta500-mode .mm-box {
+ padding: 6px 8px;
+ font-size: 11.5px;
+}
 </style>
 </head>
 <body>
@@ -847,6 +913,7 @@ body.has-batch-dock {
     <button class="btn btn-sm btn-slate" id="btn-toggle-direct-supa" type="button" title="ตั้งค่าโหมดยิงตรง Supabase (0.2s)" style="white-space:nowrap;">⚙️Direct</button>
     <button class="btn btn-sm btn-slate" id="btn-toggle-batch" type="button" title="โหมดยิงรัวเก็บลงคิวแล้วส่งทีเดียว" style="white-space:nowrap;">⚡รัว:ปิด</button>
     <button class="btn btn-sm btn-slate" id="btn-toggle-bta500" type="button" title="สลับโหมดเครื่องสแกน KEYENCE BT-A500 (จอ 3.5 นิ้ว)" style="white-space:nowrap;">🔫BT-A500</button>
+    <button class="btn btn-sm btn-slate" id="btn-mode-movemerge" type="button" title="สลับโหมดย้ายพิกัดและรวมพาเลท" style="white-space:nowrap;">ย้าย/รวม</button>
     <button class="btn btn-sm btn-slate" id="btn-switch-mode" type="button" title="สลับโหมด" style="white-space:nowrap;">รับเข้า KBF</button>
     <button class="btn btn-sm btn-slate" id="btn-connect" type="button" title="รีเฟรชข้อมูล">รีเฟรช</button>
     <button class="btn btn-sm btn-slate" id="btn-toggle-cfg" type="button" title="ตั้งค่าลิงก์ /exec" style="display:none;">ตั้งค่า</button>
@@ -871,6 +938,7 @@ body.has-batch-dock {
     <option value="putaway">📍 จัดเก็บเข้าพิกัด (Put-Away)</option>
     <option value="pick">🛒 หยิบพาเลท</option>
     <option value="count">📋 ตรวจนับสต็อก (Count)</option>
+    <option value="movemerge">ย้ายพิกัด / รวมพาเลท</option>
    </select>
    <div id="mob-max-cartons-bar" style="display:flex;align-items:center;gap:5px;margin-top:6px;padding:5px 7px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid #334155;">
     <label for="m-kbf-max-cartons" style="font-size:11px;font-weight:700;color:#cbd5e1;white-space:nowrap;margin:0;">ลัง/เลท:</label>
@@ -883,6 +951,7 @@ body.has-batch-dock {
    <button type="button" class="mode-tab active" id="tab-mode-receive">รับเข้ารอจัดเก็บ</button>
    <button type="button" class="mode-tab" id="tab-mode-putaway">จัดเก็บเข้าพิกัด</button>
    <button type="button" class="mode-tab" id="tab-mode-count">📋 ตรวจนับสต็อก (Count)</button>
+   <button type="button" class="mode-tab" id="tab-mode-movemerge">ย้าย/รวม</button>
   </div>
   <div class="status" id="status-msg">กำลังเชื่อมต่อข้อมูลคลัง...</div>
   <div class="cache-sync-bar" id="cache-sync-bar">
@@ -1249,6 +1318,53 @@ body.has-batch-dock {
   <div class="btn-row" style="margin-top:10px;">
    <button class="btn btn-success btn-xl" id="btn-pa-confirm" type="button" disabled>ยืนยันจัดเก็บเข้าพิกัด</button>
    <button class="btn btn-slate" id="btn-pa-cancel" type="button" style="flex:0 0 auto;min-width:80px;">ล้าง</button>
+  </div>
+ </div>
+ <!-- Move Location and Merge Pallets Card (KEYENCE BT-A500) -->
+ <div class="card" id="movemerge-card" style="display:none;border:2px solid #8b5cf6;">
+  <div class="head-row">
+   <div style="font-size:14px;font-weight:800;color:#c4b5fd;">ย้ายพิกัด / รวมพาเลท</div>
+   <span class="pill" id="mm-mode-pill" style="background:#5b21b6;color:#ede9fe;">ย้ายพิกัด</span>
+  </div>
+  <div class="mm-sub-tabs">
+   <button type="button" class="mm-sub-tab active" id="btn-mm-sub-move">ย้ายพิกัด</button>
+   <button type="button" class="mm-sub-tab" id="btn-mm-sub-merge">รวมพาเลท</button>
+  </div>
+  <div id="mm-move-pane">
+   <label class="lbl" style="margin-top:2px;">เลือกพาเลทต้นทาง (หรือยิงสแกนด้านบน)</label>
+   <select id="mm-move-pallet-sel"></select>
+   <div class="mm-box" id="mm-move-src-box">1. ยิงสแกนพาเลทต้นทางที่ต้องการย้ายพิกัด</div>
+   <div class="btn-row" style="margin-top:6px;">
+    <div style="flex:1.5;min-width:130px;">
+     <label class="lbl" style="margin-top:0;color:#ddd6fe;">พิกัดใหม่ (Location_ID)</label>
+     <select id="mm-move-loc" style="border-color:#8b5cf6;"></select>
+    </div>
+    <div style="flex:1;min-width:92px;">
+     <label class="lbl" style="margin-top:0;color:#ddd6fe;">ช่องพาเลท</label>
+     <select id="mm-move-slot" style="border-color:#8b5cf6;">
+      <option value="1">P1 ซ้าย</option>
+      <option value="2">P2 ขวา</option>
+     </select>
+    </div>
+   </div>
+   <div class="sub" style="margin-top:4px;">2. ยิงสแกน QR พิกัดใหม่หรือเลือกจากรายการ แล้วกดยืนยันหรือปุ่ม ENT</div>
+   <div class="btn-row" style="margin-top:8px;">
+    <button class="btn btn-success btn-xl" id="btn-mm-move-confirm" type="button" disabled>ยืนยันย้ายพิกัด (ENT)</button>
+    <button class="btn btn-slate" id="btn-mm-move-clear" type="button" style="flex:0 0 auto;min-width:66px;">ล้าง</button>
+   </div>
+  </div>
+  <div id="mm-merge-pane" style="display:none;">
+   <label class="lbl" style="margin-top:2px;">1. พาเลทต้นทาง (พาเลทที่จะยุบ)</label>
+   <select id="mm-merge-src-sel"></select>
+   <div class="mm-box" id="mm-merge-src-box">ยิงสแกนพาเลทต้นทาง (ที่จะยุบ)</div>
+   <label class="lbl" style="margin-top:6px;">2. พาเลทปลายทาง (พาเลทที่จะเก็บไว้)</label>
+   <select id="mm-merge-tgt-sel"></select>
+   <div class="mm-box" id="mm-merge-tgt-box">ยิงสแกนพาเลทปลายทาง (ที่จะเก็บไว้)</div>
+   <div class="mm-box" id="mm-merge-preview-box" style="display:none;"></div>
+   <div class="btn-row" style="margin-top:8px;">
+    <button class="btn btn-success btn-xl" id="btn-mm-merge-confirm" type="button" disabled>ยืนยันรวมพาเลท (ENT)</button>
+    <button class="btn btn-slate" id="btn-mm-merge-clear" type="button" style="flex:0 0 auto;min-width:66px;">ล้าง</button>
+   </div>
   </div>
  </div>
  <!-- Master QR Partial Carton Issue Card (เบิกบางลัง) -->
@@ -2239,6 +2355,7 @@ function syncFloorLocationsFromGasBgIfMissing() {
     }
    });
    populateMobPutawayLocationSelect();
+   populateMobMoveLocationSelect();
    persistMobLocalCache();
   }
  }).catch(function () {});
@@ -2720,6 +2837,8 @@ async function postGas(action, payload) {
    else if (action === 'quickScanToBasket') { fnName = 'quickScanToBasket'; args = [payload.data || {}]; }
    else if (action === 'savePallet') { fnName = 'savePallet'; args = [payload.data || {}]; }
    else if (action === 'assignPalletLocation') { fnName = 'assignPalletLocation'; args = [payload.data || {}]; }
+   else if (action === 'movePalletLocation') { fnName = 'movePalletLocation'; args = [payload.data || payload || {}]; }
+   else if (action === 'mergePallets') { fnName = 'mergePallets'; args = [payload.data || payload || {}]; }
    else if (action === 'issueByMasterQr') { fnName = 'issueByMasterQr'; args = [payload.data || {}]; }
    else { reject(new Error('Unsupported action: ' + action)); return; }
    google.script.run
@@ -2979,6 +3098,7 @@ function applyMobPalletDelta(palletObj, removeQr) {
  rebuildPalletCacheMaps(cachedPallets, formatClockNow());
  persistMobLocalCache();
  refreshMobPutawayPalletOptions();
+ refreshMobMoveMergePalletOptions();
 }
 
 function applyMobileBootstrap(data, fromLocal) {
@@ -2987,9 +3107,11 @@ function applyMobileBootstrap(data, fromLocal) {
  cachedWaves = data.waves || [];
  rebuildPalletCacheMaps(cachedPallets, fromLocal ? (lastCacheSyncText || 'แคชเครื่อง') : formatClockNow());
  populateMobPutawayLocationSelect();
+ populateMobMoveLocationSelect();
  if (!fromLocal) syncFloorLocationsFromGasBgIfMissing();
  populateBatchLocationSelect();
  refreshMobPutawayPalletOptions();
+ refreshMobMoveMergePalletOptions();
  const allWaves = (cachedWaves || []).filter(function (w) { return (Number(w.Order_Count) || 0) > 0; });
  const activeWaves = allWaves.filter(function (w) { return w.Status === 'ACTIVE'; });
  const list = activeWaves.length > 0 ? activeWaves : allWaves.slice(-5).reverse();
@@ -3598,6 +3720,10 @@ async function lookupCode(code) {
   await handleMobCycleCountScan(clean);
   return;
  }
+ if (scanMode === 'movemerge') {
+  await handleMobMoveMergeScan(clean);
+  return;
+ }
  if (scanMode === 'putaway') {
   let matchedPa = findExistingPalletForPutaway(clean);
   if (!matchedPa) {
@@ -4017,6 +4143,23 @@ function triggerActiveConfirmOnEnt() {
  if (scanMode === 'putaway' && paCard && paCard.style.display !== 'none' && btnPa && !btnPa.disabled && paLoc && paLoc.value) {
   btnPa.click();
   return true;
+ }
+ const mmCard = document.getElementById('movemerge-card');
+ if (scanMode === 'movemerge' && mmCard && mmCard.style.display !== 'none') {
+  if (mmSubMode === 'move') {
+   const btnMmMove = document.getElementById('btn-mm-move-confirm');
+   const mmLoc = document.getElementById('mm-move-loc');
+   if (mmMovePallet && btnMmMove && !btnMmMove.disabled && mmLoc && mmLoc.value) {
+    btnMmMove.click();
+    return true;
+   }
+  } else {
+   const btnMmMerge = document.getElementById('btn-mm-merge-confirm');
+   if (mmMergeSource && mmMergeTarget && btnMmMerge && !btnMmMerge.disabled) {
+    btnMmMerge.click();
+    return true;
+   }
+  }
  }
  return false;
 }
@@ -5055,21 +5198,376 @@ document.getElementById('btn-mc-clear').addEventListener('click', function () {
  setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
 });
 
+let mmSubMode = 'move';
+let mmPrevScanMode = 'receive';
+let mmMovePallet = null;
+let mmMergeSource = null;
+let mmMergeTarget = null;
+
+function populateMobMoveLocationSelect() {
+ const locSel = document.getElementById('mm-move-loc');
+ if (!locSel) return;
+ const prevVal = locSel.value;
+ locSel.innerHTML = buildMobLocationOptionsHtml('-- เลือกหรือยิงพิกัดใหม่ --', prevVal);
+ if (prevVal && Array.from(locSel.options).some(function (o) { return o.value === prevVal; })) {
+  locSel.value = prevVal;
+ }
+}
+
+function autoSelectFreeMobMoveSlot() {
+ const locEl = document.getElementById('mm-move-loc');
+ const slotEl = document.getElementById('mm-move-slot');
+ if (!locEl || !slotEl) return;
+ const locId = String(locEl.value || '').trim().toUpperCase();
+ if (!locId) return;
+ const curQrUp = mmMovePallet ? String(mmMovePallet.Pallet_QR || '').trim().toUpperCase() : '';
+ let s1Busy = false;
+ let s2Busy = false;
+ cachedPallets.forEach(function (p) {
+  if ((Number(p.Qty_OnHand) || 0) <= 0) return;
+  if (String(p.Location_ID || '').trim().toUpperCase() !== locId) return;
+  if (curQrUp && String(p.Pallet_QR || '').trim().toUpperCase() === curQrUp) return;
+  if (String(p.Slot || '1').trim() === '2') s2Busy = true;
+  else s1Busy = true;
+ });
+ if (!s1Busy) slotEl.value = '1';
+ else if (!s2Busy) slotEl.value = '2';
+}
+
+function formatMobPalletShortLine(p) {
+ if (!p) return '-';
+ const locStr = String(p.Location_ID || '').trim();
+ const slotStr = locStr ? (locStr + ' P' + (String(p.Slot || '1').trim() === '2' ? '2' : '1')) : 'รอจัดเก็บ';
+ const qty = Number(p.Qty_OnHand !== undefined ? p.Qty_OnHand : p.Qty) || 0;
+ const unit = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+ return String(p.Pallet_QR || '-') + ' (' + [p.SKU || '-', slotStr, qty + ' ' + unit].join(' / ') + ')';
+}
+
+function refreshMobMoveMergePalletOptions() {
+ const active = cachedPallets.filter(function (p) { return (Number(p.Qty_OnHand) || 0) > 0; });
+ const buildHtml = function (placeholder) {
+  let html = '<option value="">' + esc(placeholder) + '</option>';
+  active.forEach(function (p) {
+   html += '<option value="' + esc(p.Pallet_QR) + '">' + esc(formatMobPalletShortLine(p)) + '</option>';
+  });
+  return html;
+ };
+ const mvSel = document.getElementById('mm-move-pallet-sel');
+ const mgSrcSel = document.getElementById('mm-merge-src-sel');
+ const mgTgtSel = document.getElementById('mm-merge-tgt-sel');
+ if (mvSel) {
+  const prev = mmMovePallet ? String(mmMovePallet.Pallet_QR || '') : mvSel.value;
+  mvSel.innerHTML = buildHtml('-- เลือกพาเลทต้นทาง (' + active.length + ' พาเลท) --');
+  if (prev && active.some(function (p) { return p.Pallet_QR === prev; })) {
+   mvSel.value = prev;
+   mmMovePallet = active.find(function (p) { return p.Pallet_QR === prev; }) || null;
+  } else if (mmMovePallet) {
+   mmMovePallet = null;
+  }
+ }
+ if (mgSrcSel) {
+  const prevS = mmMergeSource ? String(mmMergeSource.Pallet_QR || '') : mgSrcSel.value;
+  mgSrcSel.innerHTML = buildHtml('-- เลือกพาเลทต้นทางที่จะยุบ (' + active.length + ') --');
+  if (prevS && active.some(function (p) { return p.Pallet_QR === prevS; })) {
+   mgSrcSel.value = prevS;
+   mmMergeSource = active.find(function (p) { return p.Pallet_QR === prevS; }) || null;
+  } else if (mmMergeSource) {
+   mmMergeSource = null;
+  }
+ }
+ if (mgTgtSel) {
+  const prevT = mmMergeTarget ? String(mmMergeTarget.Pallet_QR || '') : mgTgtSel.value;
+  mgTgtSel.innerHTML = buildHtml('-- เลือกพาเลทปลายทางที่จะเก็บไว้ (' + active.length + ') --');
+  if (prevT && active.some(function (p) { return p.Pallet_QR === prevT; })) {
+   mgTgtSel.value = prevT;
+   mmMergeTarget = active.find(function (p) { return p.Pallet_QR === prevT; }) || null;
+  } else if (mmMergeTarget) {
+   mmMergeTarget = null;
+  }
+ }
+ renderMobMoveState();
+ renderMobMergeState();
+}
+
+function renderMobMoveState() {
+ const box = document.getElementById('mm-move-src-box');
+ const locEl = document.getElementById('mm-move-loc');
+ const btn = document.getElementById('btn-mm-move-confirm');
+ const sel = document.getElementById('mm-move-pallet-sel');
+ if (!box) return;
+ if (!mmMovePallet) {
+  box.className = 'mm-box';
+  box.innerHTML = '1. ยิงสแกนพาเลทต้นทางที่ต้องการย้ายพิกัด';
+  if (sel) sel.value = '';
+  if (btn) btn.disabled = true;
+  return;
+ }
+ const p = mmMovePallet;
+ const curLoc = String(p.Location_ID || '').trim();
+ const curSlot = String(p.Slot || '1').trim() === '2' ? '2' : '1';
+ const locDisp = curLoc ? (curLoc + ' (P' + curSlot + ')') : 'รอจัดเก็บ (STAGING)';
+ const qty = Number(p.Qty_OnHand !== undefined ? p.Qty_OnHand : p.Qty) || 0;
+ const cnt = Number(p.Carton_Count) || 0;
+ const unit = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+ box.className = 'mm-box filled';
+ box.innerHTML =
+  '<div style="font-size:13.5px;font-weight:800;color:#ddd6fe;word-break:break-all;">' + esc(p.Pallet_QR || '-') + '</div>' +
+  '<div><b>SKU:</b> ' + esc(p.SKU || '-') + (p.Product_Name && p.Product_Name !== p.SKU ? (' - ' + esc(p.Product_Name)) : '') + '</div>' +
+  '<div><b>พิกัดเดิม:</b> ' + esc(locDisp) + ' | <b>คงเหลือ:</b> <span style="color:#4ade80;font-weight:800;">' + esc(qty) + ' ' + esc(unit) + '</span>' + (cnt > 0 ? (' (' + esc(cnt) + ' ลัง)') : '') + '</div>';
+ if (sel) sel.value = p.Pallet_QR || '';
+ const hasLoc = !!(locEl && String(locEl.value || '').trim());
+ if (btn) btn.disabled = !hasLoc;
+}
+
+function clearMobMoveState() {
+ mmMovePallet = null;
+ const sel = document.getElementById('mm-move-pallet-sel');
+ if (sel) sel.value = '';
+ const locEl = document.getElementById('mm-move-loc');
+ if (locEl) locEl.value = '';
+ const slotEl = document.getElementById('mm-move-slot');
+ if (slotEl) slotEl.value = '1';
+ renderMobMoveState();
+}
+
+function renderMobMergeState() {
+ const srcBox = document.getElementById('mm-merge-src-box');
+ const tgtBox = document.getElementById('mm-merge-tgt-box');
+ const prevBox = document.getElementById('mm-merge-preview-box');
+ const srcSel = document.getElementById('mm-merge-src-sel');
+ const tgtSel = document.getElementById('mm-merge-tgt-sel');
+ const btn = document.getElementById('btn-mm-merge-confirm');
+ if (!srcBox || !tgtBox || !prevBox) return;
+ const formatBox = function (p, label) {
+  const curLoc = String(p.Location_ID || '').trim();
+  const curSlot = String(p.Slot || '1').trim() === '2' ? '2' : '1';
+  const locDisp = curLoc ? (curLoc + ' (P' + curSlot + ')') : 'รอจัดเก็บ';
+  const qty = Number(p.Qty_OnHand !== undefined ? p.Qty_OnHand : p.Qty) || 0;
+  const cnt = Number(p.Carton_Count) || 0;
+  const unit = String(p.Unit || 'ชิ้น').trim() || 'ชิ้น';
+  return '<div style="font-size:12.5px;font-weight:800;color:#ddd6fe;word-break:break-all;">' + esc(label + ': ' + (p.Pallet_QR || '-')) + '</div>' +
+   '<div><b>SKU:</b> ' + esc(p.SKU || '-') + ' | <b>พิกัด:</b> ' + esc(locDisp) + '</div>' +
+   '<div><b>ยอดคงเหลือ:</b> <span style="color:#4ade80;font-weight:800;">' + esc(qty) + ' ' + esc(unit) + '</span>' + (cnt > 0 ? (' (' + esc(cnt) + ' ลัง)') : '') + '</div>';
+ };
+ if (mmMergeSource) {
+  srcBox.className = 'mm-box filled';
+  srcBox.innerHTML = formatBox(mmMergeSource, 'ต้นทาง');
+  if (srcSel) srcSel.value = mmMergeSource.Pallet_QR || '';
+ } else {
+  srcBox.className = 'mm-box';
+  srcBox.innerHTML = 'ยิงสแกนพาเลทต้นทาง (ที่จะยุบ)';
+  if (srcSel) srcSel.value = '';
+ }
+ if (mmMergeTarget) {
+  tgtBox.className = 'mm-box filled';
+  tgtBox.innerHTML = formatBox(mmMergeTarget, 'ปลายทาง');
+  if (tgtSel) tgtSel.value = mmMergeTarget.Pallet_QR || '';
+ } else {
+  tgtBox.className = 'mm-box';
+  tgtBox.innerHTML = 'ยิงสแกนพาเลทปลายทาง (ที่จะเก็บไว้)';
+  if (tgtSel) tgtSel.value = '';
+ }
+ if (!mmMergeSource || !mmMergeTarget) {
+  prevBox.style.display = 'none';
+  prevBox.innerHTML = '';
+  if (btn) btn.disabled = true;
+  return;
+ }
+ const srcQrUp = String(mmMergeSource.Pallet_QR || '').trim().toUpperCase();
+ const tgtQrUp = String(mmMergeTarget.Pallet_QR || '').trim().toUpperCase();
+ if (srcQrUp === tgtQrUp) {
+  prevBox.style.display = 'block';
+  prevBox.className = 'mm-box err';
+  prevBox.innerHTML = '<b>ไม่สามารถรวมได้:</b> พาเลทต้นทางและปลายทางเป็นพาเลทเดียวกัน';
+  if (btn) btn.disabled = true;
+  return;
+ }
+ const srcSku = String(mmMergeSource.SKU || '').trim();
+ const tgtSku = String(mmMergeTarget.SKU || '').trim();
+ if (!srcSku || !tgtSku || srcSku.toUpperCase() !== tgtSku.toUpperCase()) {
+  prevBox.style.display = 'block';
+  prevBox.className = 'mm-box err';
+  prevBox.innerHTML = '<b>SKU ไม่ตรงกัน ไม่สามารถรวมได้</b><br>ต้นทาง: ' + esc(srcSku || '-') + ' / ปลายทาง: ' + esc(tgtSku || '-');
+  if (btn) btn.disabled = true;
+  return;
+ }
+ const srcQty = Number(mmMergeSource.Qty_OnHand !== undefined ? mmMergeSource.Qty_OnHand : mmMergeSource.Qty) || 0;
+ const tgtQty = Number(mmMergeTarget.Qty_OnHand !== undefined ? mmMergeTarget.Qty_OnHand : mmMergeTarget.Qty) || 0;
+ const totalQty = srcQty + tgtQty;
+ const srcCnt = Number(mmMergeSource.Carton_Count) || 0;
+ const tgtCnt = Number(mmMergeTarget.Carton_Count) || 0;
+ const totalCnt = srcCnt + tgtCnt;
+ const unit = String(mmMergeTarget.Unit || mmMergeSource.Unit || 'ชิ้น').trim() || 'ชิ้น';
+ prevBox.style.display = 'block';
+ prevBox.className = 'mm-box ready';
+ prevBox.innerHTML =
+  '<div style="font-weight:800;font-size:13px;">พร้อมรวมพาเลท (SKU ตรงกัน: ' + esc(tgtSku) + ')</div>' +
+  '<div>ยุบ <b>' + esc(mmMergeSource.Pallet_QR) + '</b> (' + esc(srcQty) + ') -&gt; เก็บที่ <b>' + esc(mmMergeTarget.Pallet_QR) + '</b> (' + esc(tgtQty) + ')</div>' +
+  '<div style="font-size:13.5px;font-weight:900;margin-top:2px;">ยอดรวมหลังรวม: ' + esc(totalQty) + ' ' + esc(unit) + (totalCnt > 0 ? (' (' + esc(totalCnt) + ' ลัง)') : '') + '</div>';
+ if (btn) btn.disabled = false;
+}
+
+function clearMobMergeState() {
+ mmMergeSource = null;
+ mmMergeTarget = null;
+ const srcSel = document.getElementById('mm-merge-src-sel');
+ const tgtSel = document.getElementById('mm-merge-tgt-sel');
+ if (srcSel) srcSel.value = '';
+ if (tgtSel) tgtSel.value = '';
+ renderMobMergeState();
+}
+
+function setMobMoveMergeSubMode(sub) {
+ mmSubMode = (sub === 'merge') ? 'merge' : 'move';
+ const isMove = mmSubMode === 'move';
+ const bMove = document.getElementById('btn-mm-sub-move');
+ const bMerge = document.getElementById('btn-mm-sub-merge');
+ const pMove = document.getElementById('mm-move-pane');
+ const pMerge = document.getElementById('mm-merge-pane');
+ const pill = document.getElementById('mm-mode-pill');
+ const manualInp = document.getElementById('m-manual-code');
+ if (bMove) bMove.classList.toggle('active', isMove);
+ if (bMerge) bMerge.classList.toggle('active', !isMove);
+ if (pMove) pMove.style.display = isMove ? 'block' : 'none';
+ if (pMerge) pMerge.style.display = isMove ? 'none' : 'block';
+ if (pill) pill.textContent = isMove ? 'ย้ายพิกัด' : 'รวมพาเลท';
+ if (scanMode === 'movemerge') {
+  if (manualInp) {
+   manualInp.placeholder = isMove
+    ? 'ยิง QR พาเลทต้นทาง หรือ QR พิกัดปลายทาง'
+    : 'ยิง QR พาเลทต้นทาง -> พาเลทปลายทาง';
+  }
+  setStatus(
+   isMove
+    ? 'โหมดย้ายพิกัด - ยิงสแกนพาเลทต้นทาง แล้วตามด้วยพิกัดใหม่'
+    : 'โหมดรวมพาเลท - ยิงสแกนพาเลทต้นทาง (ที่จะยุบ) แล้วตามด้วยพาเลทปลายทาง',
+   'ok'
+  );
+  setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+ }
+}
+
+async function handleMobMoveMergeScan(clean) {
+ const parsed = parseMasterQrPayload(clean);
+ if (mmSubMode === 'move') {
+  if (parsed && parsed.type === 'location' && parsed.locationId) {
+   const locEl = document.getElementById('mm-move-loc');
+   const slotEl = document.getElementById('mm-move-slot');
+   const locVal = String(parsed.locationId).trim().toUpperCase();
+   if (locEl) {
+    let matchedOpt = Array.from(locEl.options).find(function (o) {
+     return String(o.value || '').trim().toUpperCase() === locVal;
+    });
+    if (!matchedOpt) {
+     const opt = document.createElement('option');
+     opt.value = locVal;
+     opt.textContent = locVal;
+     locEl.appendChild(opt);
+    }
+    locEl.value = matchedOpt ? matchedOpt.value : locVal;
+   }
+   if (slotEl) {
+    if (parsed.slot === '1' || parsed.slot === '2') slotEl.value = parsed.slot;
+    else autoSelectFreeMobMoveSlot();
+   }
+   renderMobMoveState();
+   beep(1120, 90);
+   const chosenSlot = slotEl ? slotEl.value : '1';
+   if (mmMovePallet) {
+    setStatus('เลือกพิกัดปลายทาง ' + locVal + ' (P' + chosenSlot + ') แล้ว - กดยืนยันย้ายพิกัดหรือปุ่ม ENT', 'ok');
+   } else {
+    setStatus('ตั้งพิกัดปลายทาง ' + locVal + ' (P' + chosenSlot + ') แล้ว - กรุณายิงสแกนพาเลทต้นทาง', 'ok');
+   }
+   return;
+  }
+  let found = findExistingPalletForPutaway(clean);
+  if (!found) {
+   setStatus('ไม่พบในแคช - กำลังซิงก์ข้อมูลพาเลทล่าสุดจากเซิร์ฟเวอร์...');
+   await connectWaves(true);
+   found = findExistingPalletForPutaway(clean);
+  }
+  if (!found) {
+   beep(260, 200);
+   setStatus('ไม่พบพาเลทในระบบสำหรับรหัส: ' + clean, 'err');
+   return;
+  }
+  mmMovePallet = found;
+  const locEl = document.getElementById('mm-move-loc');
+  if (locEl && locEl.value) autoSelectFreeMobMoveSlot();
+  renderMobMoveState();
+  beep(1020, 90);
+  if (locEl && locEl.value) {
+   setStatus('เลือกพาเลท ' + found.Pallet_QR + ' แล้ว - กดยืนยันย้ายพิกัดหรือปุ่ม ENT', 'ok');
+  } else {
+   setStatus('เลือกพาเลท ' + found.Pallet_QR + ' (' + (found.SKU || '-') + ') แล้ว - ยิง QR พิกัดใหม่หรือเลือกจากรายการ', 'ok');
+  }
+  return;
+ }
+ // Sub-mode: merge
+ let foundPal = findExistingPalletForPutaway(clean);
+ if (!foundPal) {
+  setStatus('ไม่พบในแคช - กำลังซิงก์ข้อมูลพาเลทล่าสุดจากเซิร์ฟเวอร์...');
+  await connectWaves(true);
+  foundPal = findExistingPalletForPutaway(clean);
+ }
+ if (!foundPal) {
+  beep(260, 200);
+  setStatus('ไม่พบพาเลทในระบบสำหรับรหัส: ' + clean, 'err');
+  return;
+ }
+ if (!mmMergeSource) {
+  mmMergeSource = foundPal;
+  renderMobMergeState();
+  beep(1020, 90);
+  setStatus('1/2 พาเลทต้นทาง: ' + foundPal.Pallet_QR + ' (' + (foundPal.SKU || '-') + ') - ยิงสแกนพาเลทปลายทางต่อไป', 'ok');
+  return;
+ }
+ const srcQrUp = String(mmMergeSource.Pallet_QR || '').trim().toUpperCase();
+ const tgtQrUp = String(foundPal.Pallet_QR || '').trim().toUpperCase();
+ if (srcQrUp === tgtQrUp) {
+  beep(220, 220);
+  setStatus('พาเลทต้นทางและปลายทางเป็นรหัสเดียวกัน (' + foundPal.Pallet_QR + ') กรุณายิงพาเลทอื่น', 'err');
+  return;
+ }
+ mmMergeTarget = foundPal;
+ renderMobMergeState();
+ const srcSkuUp = String(mmMergeSource.SKU || '').trim().toUpperCase();
+ const tgtSkuUp = String(foundPal.SKU || '').trim().toUpperCase();
+ if (!srcSkuUp || !tgtSkuUp || srcSkuUp !== tgtSkuUp) {
+  beep(220, 240);
+  setStatus('ไม่สามารถรวมพาเลทต่าง SKU ได้ (ต้นทาง: ' + (mmMergeSource.SKU || '-') + ' / ปลายทาง: ' + (foundPal.SKU || '-') + ')', 'err');
+  return;
+ }
+ beep(1200, 100);
+ setStatus('พร้อมรวม ' + mmMergeSource.Pallet_QR + ' -> ' + foundPal.Pallet_QR + ' - ตรวจสอบยอดรวมแล้วกดยืนยันหรือปุ่ม ENT', 'ok');
+}
+
 function setMobScanMode(mode, lockTabs) {
- scanMode = (mode === 'count') ? 'count' : ((mode === 'receive' || mode === 'kbf') ? 'receive' : (mode === 'putaway' ? 'putaway' : 'pick'));
+ const nextMode = (mode === 'movemerge')
+  ? 'movemerge'
+  : ((mode === 'count') ? 'count' : ((mode === 'receive' || mode === 'kbf') ? 'receive' : (mode === 'putaway' ? 'putaway' : 'pick')));
+ if (nextMode === 'movemerge' && scanMode !== 'movemerge') {
+  mmPrevScanMode = scanMode || 'receive';
+ }
+ scanMode = nextMode;
  const isCount = scanMode === 'count';
  const isRecv = scanMode === 'receive';
  const isPutaway = scanMode === 'putaway';
+ const isMoveMerge = scanMode === 'movemerge';
  const cTab = document.getElementById('tab-mode-count');
  if (cTab) cTab.classList.toggle('active-count', isCount);
- document.getElementById('tab-mode-pick').classList.toggle('active', !isCount && !isRecv && !isPutaway);
+ const mmTab = document.getElementById('tab-mode-movemerge');
+ if (mmTab) mmTab.classList.toggle('active-movemerge', isMoveMerge);
+ const mmTopBtn = document.getElementById('btn-mode-movemerge');
+ if (mmTopBtn) mmTopBtn.classList.toggle('btn-mm-active', isMoveMerge);
+ document.getElementById('tab-mode-pick').classList.toggle('active', !isCount && !isRecv && !isPutaway && !isMoveMerge);
  document.getElementById('tab-mode-receive').classList.toggle('active', isRecv);
  const paTab = document.getElementById('tab-mode-putaway');
  if (paTab) paTab.classList.toggle('active-putaway', isPutaway);
  const tabsEl = document.getElementById('mob-mode-tabs');
  if (tabsEl) tabsEl.style.display = 'none';
  const modeSelEl = document.getElementById('mob-mode-select');
- if (modeSelEl && (scanMode === 'receive' || scanMode === 'putaway' || scanMode === 'pick' || scanMode === 'count')) {
+ if (modeSelEl && (scanMode === 'receive' || scanMode === 'putaway' || scanMode === 'pick' || scanMode === 'count' || scanMode === 'movemerge')) {
   modeSelEl.value = scanMode;
  }
  const modeSelWrap = document.getElementById('mob-mode-select-wrap');
@@ -5077,30 +5575,53 @@ function setMobScanMode(mode, lockTabs) {
   modeSelWrap.style.display = 'none';
  }
  const waveWrap = document.getElementById('wave-select-wrap');
- if (waveWrap) waveWrap.style.display = (isRecv || isPutaway || isCount) ? 'none' : 'block';
+ if (waveWrap) waveWrap.style.display = (isRecv || isPutaway || isCount || isMoveMerge) ? 'none' : 'block';
  const titleEl = document.getElementById('mob-header-title');
  const subEl = document.getElementById('mob-header-sub');
  const swBtn = document.getElementById('btn-switch-mode');
  const manualInp = document.getElementById('m-manual-code');
- if (titleEl) titleEl.textContent = isCount ? '📋 ตรวจนับสต็อก (Count)' : ((isPutaway ? 'จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'สแกน QR ลังผลิต KBF รับเข้า (รอจัดเก็บ)' : 'Twin Lite — Scanner QR')));
- if (subEl) subEl.textContent = isCount ? 'ยิง Master QR → เทียบยอดระบบทันที → กด "ยอดตรง" หรือกรอกผลต่าง' : ((isPutaway ? 'แยกจากรับเข้ารอจัดเก็บ · ดึงข้อมูลเดิมมาใส่พิกัด & ช่องพาเลท (ข้อมูลอื่นล็อกไว้)' : (isRecv ? 'รับเข้าเป็นรอจัดเก็บ · กัน containerId ซ้ำอัตโนมัติ' : 'สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)')));
+ if (titleEl) {
+  titleEl.textContent = isMoveMerge
+   ? 'ย้ายพิกัด / รวมพาเลท'
+   : (isCount ? '📋 ตรวจนับสต็อก (Count)' : ((isPutaway ? 'จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'สแกน QR ลังผลิต KBF รับเข้า (รอจัดเก็บ)' : 'Twin Lite — Scanner QR'))));
+ }
+ if (subEl) {
+  subEl.textContent = isMoveMerge
+   ? 'ย้ายพิกัดพาเลทไปยังช่องใหม่ หรือรวมพาเลท SKU เดียวกันเข้าด้วยกัน'
+   : (isCount ? 'ยิง Master QR → เทียบยอดระบบทันที → กด "ยอดตรง" หรือกรอกผลต่าง' : ((isPutaway ? 'แยกจากรับเข้ารอจัดเก็บ · ดึงข้อมูลเดิมมาใส่พิกัด & ช่องพาเลท (ข้อมูลอื่นล็อกไว้)' : (isRecv ? 'รับเข้าเป็นรอจัดเก็บ · กัน containerId ซ้ำอัตโนมัติ' : 'สแกน QR พาเลท → เติมจำนวนอัตโนมัติ → แตะยืนยัน (ไม่ต้องพิมพ์)'))));
+ }
  if (swBtn) {
   swBtn.style.display = 'none';
  }
- if (manualInp) manualInp.placeholder = isCount ? 'กด SCAN ยิง Master QR เพื่อเทียบยอดระบบ' : ((isPutaway ? 'ยิงสแกน / พิมพ์ Pallet QR หรือ QR ลัง KBF ที่รับเข้าแล้ว' : (isRecv ? 'ยิงสแกน / วาง JSON QR ลังผลิต KBF (สะสมทีละลัง)' : 'ยิงสแกน / พิมพ์รหัส Pallet QR, SKU, พิกัด')));
- document.title = isCount ? 'Twin Lite — ตรวจนับสต็อก (Count)' : ((isPutaway ? 'Twin Lite — จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'Twin Lite — รับเข้าลังผลิต KBF (รอจัดเก็บ)' : 'Twin Lite — Mobile Scanner QR')));
+ if (manualInp) {
+  manualInp.placeholder = isMoveMerge
+   ? (mmSubMode === 'merge' ? 'ยิง QR พาเลทต้นทาง -> พาเลทปลายทาง' : 'ยิง QR พาเลทต้นทาง หรือ QR พิกัดปลายทาง')
+   : (isCount ? 'กด SCAN ยิง Master QR เพื่อเทียบยอดระบบ' : ((isPutaway ? 'ยิงสแกน / พิมพ์ Pallet QR หรือ QR ลัง KBF ที่รับเข้าแล้ว' : (isRecv ? 'ยิงสแกน / วาง JSON QR ลังผลิต KBF (สะสมทีละลัง)' : 'ยิงสแกน / พิมพ์รหัส Pallet QR, SKU, พิกัด'))));
+ }
+ document.title = isMoveMerge
+  ? 'Twin Lite — ย้ายพิกัด / รวมพาเลท'
+  : (isCount ? 'Twin Lite — ตรวจนับสต็อก (Count)' : ((isPutaway ? 'Twin Lite — จัดเก็บเข้าพิกัด (Put-Away)' : (isRecv ? 'Twin Lite — รับเข้าลังผลิต KBF (รอจัดเก็บ)' : 'Twin Lite — Mobile Scanner QR'))));
  const countWrap = document.getElementById('mob-count-wrap');
  if (countWrap) countWrap.style.display = isCount ? 'block' : 'none';
  document.getElementById('kbf-receive-card').style.display = isRecv ? 'block' : 'none';
  const maxBarEl = document.getElementById('mob-max-cartons-bar');
  if (maxBarEl) maxBarEl.style.display = isRecv ? 'flex' : 'none';
  document.getElementById('putaway-card').style.display = isPutaway ? 'block' : 'none';
+ const mmCardEl = document.getElementById('movemerge-card');
+ if (mmCardEl) mmCardEl.style.display = isMoveMerge ? 'block' : 'none';
  const mainBasketBtn = document.getElementById('btn-main-open-basket');
  if (mainBasketBtn && mainBasketBtn.parentNode) {
-  mainBasketBtn.parentNode.style.display = (isRecv || isPutaway || isCount) ? 'none' : 'flex';
+  mainBasketBtn.parentNode.style.display = (isRecv || isPutaway || isCount || isMoveMerge) ? 'none' : 'flex';
  }
- palletResultEl.style.display = (isRecv || isPutaway || isCount) ? 'none' : 'block';
- if (isCount) {
+ palletResultEl.style.display = (isRecv || isPutaway || isCount || isMoveMerge) ? 'none' : 'block';
+ if (isMoveMerge) {
+  document.getElementById('confirm-card').style.display = 'none';
+  document.getElementById('quick-basket-card').style.display = 'none';
+  document.getElementById('issue-cartons-card').style.display = 'none';
+  populateMobMoveLocationSelect();
+  refreshMobMoveMergePalletOptions();
+  setMobMoveMergeSubMode(mmSubMode);
+ } else if (isCount) {
   document.getElementById('confirm-card').style.display = 'none';
   document.getElementById('quick-basket-card').style.display = 'none';
   document.getElementById('issue-cartons-card').style.display = 'none';
@@ -5131,9 +5652,169 @@ function setMobScanMode(mode, lockTabs) {
  setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 80);
 }
 document.getElementById('tab-mode-count').addEventListener('click', function () { setMobScanMode('count', false); });
+document.getElementById('tab-mode-movemerge').addEventListener('click', function () { setMobScanMode('movemerge', false); });
 document.getElementById('tab-mode-pick').addEventListener('click', function () { setMobScanMode('pick', false); });
 document.getElementById('tab-mode-receive').addEventListener('click', function () { setMobScanMode('receive', false); });
 document.getElementById('tab-mode-putaway').addEventListener('click', function () { setMobScanMode('putaway', false); });
+document.getElementById('btn-mode-movemerge').addEventListener('click', function () {
+ if (scanMode === 'movemerge') setMobScanMode(mmPrevScanMode || 'receive', false);
+ else setMobScanMode('movemerge', false);
+});
+document.getElementById('btn-mm-sub-move').addEventListener('click', function () { setMobMoveMergeSubMode('move'); });
+document.getElementById('btn-mm-sub-merge').addEventListener('click', function () { setMobMoveMergeSubMode('merge'); });
+document.getElementById('mm-move-pallet-sel').addEventListener('change', function (e) {
+ const qr = String(e.target.value || '').trim();
+ mmMovePallet = qr ? findExistingPalletForPutaway(qr) : null;
+ if (mmMovePallet && document.getElementById('mm-move-loc').value) autoSelectFreeMobMoveSlot();
+ renderMobMoveState();
+ if (mmMovePallet) {
+  setStatus('เลือกพาเลท ' + mmMovePallet.Pallet_QR + ' (' + (mmMovePallet.SKU || '-') + ') แล้ว - เลือกหรือยิงพิกัดปลายทาง', 'ok');
+ }
+});
+document.getElementById('mm-move-loc').addEventListener('change', function () {
+ autoSelectFreeMobMoveSlot();
+ renderMobMoveState();
+});
+document.getElementById('btn-mm-move-clear').addEventListener('click', function () {
+ clearMobMoveState();
+ const inp = document.getElementById('m-manual-code');
+ if (inp) inp.value = '';
+ setStatus('ล้างข้อมูลย้ายพิกัดแล้ว - พร้อมยิงสแกนพาเลทถัดไป');
+ setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
+});
+document.getElementById('btn-mm-move-confirm').addEventListener('click', async function () {
+ if (!mmMovePallet) {
+  beep(260, 180);
+  setStatus('กรุณายิงสแกนหรือเลือกพาเลทต้นทางก่อน', 'err');
+  return;
+ }
+ const locId = String(document.getElementById('mm-move-loc').value || '').trim();
+ const slot = document.getElementById('mm-move-slot').value === '2' ? '2' : '1';
+ if (!locId) {
+  beep(260, 180);
+  setStatus('กรุณายิงสแกนหรือเลือกพิกัดปลายทาง (Location_ID)', 'err');
+  return;
+ }
+ const btn = document.getElementById('btn-mm-move-confirm');
+ btn.disabled = true;
+ const pal = mmMovePallet;
+ const opName = (directSupaCfg && directSupaCfg.operator) ? directSupaCfg.operator : 'BT-A500';
+ setStatus('กำลังย้ายพิกัดพาเลท ' + pal.Pallet_QR + ' ไปยัง ' + locId + ' (P' + slot + ')...');
+ try {
+  const res = await postGas('movePalletLocation', {
+   data: {
+    palletQr: pal.Pallet_QR,
+    locationId: locId,
+    slot: slot,
+    userName: opName
+   }
+  });
+  if (!res || !res.ok) {
+   throw new Error((res && res.error) || 'ย้ายพิกัดไม่สำเร็จ');
+  }
+  const updatedPal = res.updatedItem || (res.data && res.data.pallet) || Object.assign({}, pal, {
+   Location_ID: locId,
+   Slot: slot,
+   Status: 'IN_STOCK'
+  });
+  applyMobPalletDelta(updatedPal, '');
+  clearMobMoveState();
+  beep(1240, 140);
+  setTimeout(function () { beep(1520, 120); }, 150);
+  setStatus('ย้ายพิกัด ' + pal.Pallet_QR + ' ไปยัง ' + locId + ' (P' + slot + ') สำเร็จแล้ว', 'ok');
+  if (window.opener && !window.opener.closed) {
+   try {
+    window.opener.postMessage({
+     type: 'TWIN_PUTAWAY_SAVED',
+     data: { palletQr: pal.Pallet_QR, locationId: locId, slot: slot, pallet: updatedPal }
+    }, '*');
+   } catch (eOp) {}
+  }
+ } catch (err) {
+  beep(220, 240);
+  setStatus('ย้ายพิกัดไม่สำเร็จ: ' + (err && err.message ? err.message : String(err)), 'err');
+ } finally {
+  renderMobMoveState();
+  setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+ }
+});
+document.getElementById('mm-merge-src-sel').addEventListener('change', function (e) {
+ const qr = String(e.target.value || '').trim();
+ mmMergeSource = qr ? findExistingPalletForPutaway(qr) : null;
+ renderMobMergeState();
+});
+document.getElementById('mm-merge-tgt-sel').addEventListener('change', function (e) {
+ const qr = String(e.target.value || '').trim();
+ mmMergeTarget = qr ? findExistingPalletForPutaway(qr) : null;
+ renderMobMergeState();
+});
+document.getElementById('btn-mm-merge-clear').addEventListener('click', function () {
+ clearMobMergeState();
+ const inp = document.getElementById('m-manual-code');
+ if (inp) inp.value = '';
+ setStatus('ล้างข้อมูลรวมพาเลทแล้ว - ยิงสแกนพาเลทต้นทางเพื่อเริ่มต้น');
+ setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 40);
+});
+document.getElementById('btn-mm-merge-confirm').addEventListener('click', async function () {
+ if (!mmMergeSource || !mmMergeTarget) {
+  beep(260, 180);
+  setStatus('กรุณายิงสแกนหรือเลือกพาเลทต้นทางและปลายทางให้ครบถ้วน', 'err');
+  return;
+ }
+ const srcQr = String(mmMergeSource.Pallet_QR || '').trim();
+ const tgtQr = String(mmMergeTarget.Pallet_QR || '').trim();
+ if (srcQr.toUpperCase() === tgtQr.toUpperCase()) {
+  beep(220, 220);
+  setStatus('พาเลทต้นทางและปลายทางเป็นรหัสเดียวกัน ไม่สามารถรวมได้', 'err');
+  return;
+ }
+ const srcSku = String(mmMergeSource.SKU || '').trim().toUpperCase();
+ const tgtSku = String(mmMergeTarget.SKU || '').trim().toUpperCase();
+ if (!srcSku || !tgtSku || srcSku !== tgtSku) {
+  beep(220, 240);
+  setStatus('ไม่สามารถรวมพาเลทต่าง SKU ได้', 'err');
+  return;
+ }
+ const btn = document.getElementById('btn-mm-merge-confirm');
+ btn.disabled = true;
+ const opName = (directSupaCfg && directSupaCfg.operator) ? directSupaCfg.operator : 'BT-A500';
+ setStatus('กำลังรวมพาเลท ' + srcQr + ' -> ' + tgtQr + '...');
+ try {
+  const res = await postGas('mergePallets', {
+   data: {
+    sourcePalletQr: srcQr,
+    targetPalletQr: tgtQr,
+    userName: opName
+   }
+  });
+  if (!res || !res.ok) {
+   throw new Error((res && res.error) || 'รวมพาเลทไม่สำเร็จ');
+  }
+  const updatedTarget = res.updatedItem || (res.data && res.data.pallet) || Object.assign({}, mmMergeTarget, {
+   Qty_OnHand: (Number(mmMergeTarget.Qty_OnHand) || 0) + (Number(mmMergeSource.Qty_OnHand) || 0)
+  });
+  applyMobPalletDelta(updatedTarget, srcQr);
+  clearMobMergeState();
+  beep(1240, 140);
+  setTimeout(function () { beep(1520, 140); }, 160);
+  const newQty = Number(updatedTarget.Qty_OnHand || (res.data && res.data.totalQty) || 0);
+  setStatus('รวมพาเลท ' + srcQr + ' เข้าสู่ ' + tgtQr + ' สำเร็จแล้ว (ยอดรวมใหม่ ' + newQty + ' ชิ้น)', 'ok');
+  if (window.opener && !window.opener.closed) {
+   try {
+    window.opener.postMessage({
+     type: 'TWIN_PUTAWAY_SAVED',
+     data: { palletQr: tgtQr, removedQr: srcQr, pallet: updatedTarget }
+    }, '*');
+   } catch (eOp) {}
+  }
+ } catch (err) {
+  beep(220, 240);
+  setStatus('รวมพาเลทไม่สำเร็จ: ' + (err && err.message ? err.message : String(err)), 'err');
+ } finally {
+  renderMobMergeState();
+  setTimeout(function () { focusMobManualScanIfDesktop(btA500Mode); }, 60);
+ }
+});
 const mobModeSelectEl = document.getElementById('mob-mode-select');
 if (mobModeSelectEl) {
  mobModeSelectEl.addEventListener('change', function () {
@@ -5546,6 +6227,7 @@ document.getElementById('btn-direct-supa-save').addEventListener('click', async 
  }
 });
 populateMobPutawayLocationSelect();
+populateMobMoveLocationSelect();
 loadDirectSupaCfg();
 applyBtA500Mode(detectInitialBtA500Mode(), false);
 loadScanQueueFromStorage();
@@ -5553,7 +6235,10 @@ let initialBatchMode = false;
 try { initialBatchMode = localStorage.getItem(LS_BATCH_MODE_KEY) === '1'; } catch (e) {}
 const urlMode = (params.get('mode') || '').trim().toLowerCase();
 const autoStartReturnCam = !IS_GAS_HOST && !btA500Mode && (params.get('returnTo') || '').trim().toLowerCase() === 'opener';
-if (urlMode === 'count' || urlMode === 'cycle') {
+if (urlMode === 'movemerge' || urlMode === 'move' || urlMode === 'merge') {
+ mmSubMode = (urlMode === 'merge') ? 'merge' : 'move';
+ setMobScanMode('movemerge', false);
+} else if (urlMode === 'count' || urlMode === 'cycle') {
  setMobScanMode('count', false);
 } else if (urlMode === 'putaway') {
  setMobScanMode('putaway', true);
